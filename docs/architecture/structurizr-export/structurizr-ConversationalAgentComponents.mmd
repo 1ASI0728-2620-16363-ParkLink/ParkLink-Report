@@ -1,52 +1,53 @@
 graph TB
   linkStyle default fill:#ffffff
 
-  subgraph diagram ["Component View: ParkLink - Agente conversacional de reservas"]
+  subgraph diagram ["Component View: ParkLink - LINK — Agente conversacional"]
     style diagram fill:#ffffff,stroke:#ffffff
 
-    6["<div style='font-weight: bold'>Proveedor de modelo de lenguaje</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Interpreta lenguaje natural;<br />no ejecuta operaciones de<br />negocio.</div>"]
-    style 6 fill:#6b7280,stroke:#4a4f59,color:#ffffff
+    4["<div style='font-weight: bold'>API NVIDIA NIM</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>Nemotron propone intenciones<br />estructuradas para LINK.</div>"]
+    style 4 fill:#ffffff,stroke:#444444,color:#444444
 
-    subgraph 9 ["ParkLink"]
-      style 9 fill:#ffffff,stroke:#154261,color:#154261
+    subgraph 5 ["ParkLink"]
+      style 5 fill:#ffffff,stroke:#444444,color:#444444
 
-      subgraph 13 ["Agente conversacional de reservas"]
-        style 13 fill:#ffffff,stroke:#6623a3,color:#6623a3
+      subgraph 42 ["LINK — Agente conversacional"]
+        style 42 fill:#ffffff,stroke:#444444,color:#444444
 
-        14["<div style='font-weight: bold'>Chat Controller</div><div style='font-size: 70%; margin-top: 0px'>[Component: REST/WebSocket Controller]</div><div style='font-size: 80%; margin-top:10px'>Recibe mensajes y transmite<br />respuestas del agente.</div>"]
-        style 14 fill:#ffffff,stroke:#444444,color:#444444
-        15["<div style='font-weight: bold'>Conversation Orchestrator</div><div style='font-size: 70%; margin-top: 0px'>[Component: Application Service]</div><div style='font-size: 80%; margin-top:10px'>Mantiene el estado del<br />diálogo y coordina cada<br />turno.</div>"]
-        style 15 fill:#ffffff,stroke:#444444,color:#444444
-        16["<div style='font-weight: bold'>Intent Interpreter</div><div style='font-size: 70%; margin-top: 0px'>[Component: LLM Adapter]</div><div style='font-size: 80%; margin-top:10px'>Convierte lenguaje natural en<br />intención y parámetros<br />estructurados.</div>"]
-        style 16 fill:#ffffff,stroke:#444444,color:#444444
-        17["<div style='font-weight: bold'>Tool Registry</div><div style='font-size: 70%; margin-top: 0px'>[Component: Allowlisted Ports]</div><div style='font-size: 80%; margin-top:10px'>Expone únicamente<br />herramientas permitidas de<br />búsqueda y reserva.</div>"]
-        style 17 fill:#ffffff,stroke:#444444,color:#444444
-        18["<div style='font-weight: bold'>Confirmation Policy</div><div style='font-size: 70%; margin-top: 0px'>[Component: Domain Policy]</div><div style='font-size: 80%; margin-top:10px'>Exige confirmación explícita<br />antes de reservar, pagar,<br />cancelar o extender.</div>"]
-        style 18 fill:#ffffff,stroke:#444444,color:#444444
-        19["<div style='font-weight: bold'>Agent Audit Publisher</div><div style='font-size: 70%; margin-top: 0px'>[Component: Event Publisher]</div><div style='font-size: 80%; margin-top:10px'>Registra intención,<br />herramientas, confirmación y<br />resultado sin almacenar<br />razonamiento interno.</div>"]
-        style 19 fill:#ffffff,stroke:#444444,color:#444444
+        43["<div style='font-weight: bold'>CopilotController</div><div style='font-size: 70%; margin-top: 0px'>[Component: REST /link]</div><div style='font-size: 80%; margin-top:10px'>Expone turnos, propuestas,<br />confirmaciones y estado.</div>"]
+        style 43 fill:#ffffff,stroke:#444444,color:#444444
+        44["<div style='font-weight: bold'>Copilot</div><div style='font-size: 70%; margin-top: 0px'>[Component: TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Coordina memoria, consultas,<br />cotización, confirmación y<br />seguimiento.</div>"]
+        style 44 fill:#ffffff,stroke:#444444,color:#444444
+        45["<div style='font-weight: bold'>IntentSchema / directIntent</div><div style='font-size: 70%; margin-top: 0px'>[Component: Zod / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Valida las intenciones<br />permitidas y reconoce<br />solicitudes directas.</div>"]
+        style 45 fill:#ffffff,stroke:#444444,color:#444444
+        46["<div style='font-weight: bold'>NvidiaIntentProvider</div><div style='font-size: 70%; margin-top: 0px'>[Component: HTTPS / JSON]</div><div style='font-size: 80%; margin-top:10px'>Envía contexto acotado a<br />Nemotron y valida la<br />respuesta estructurada.</div>"]
+        style 46 fill:#ffffff,stroke:#444444,color:#444444
       end
 
-      21["<div style='font-weight: bold'>Parking Discovery Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Búsqueda geoespacial,<br />filtros, detalle y<br />disponibilidad visible.</div>"]
-      style 21 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      27["<div style='font-weight: bold'>Reservation Command Broker</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ / Quorum Queues]</div><div style='font-size: 80%; margin-top:10px'>Recibe comandos durables de<br />reserva, aplica backpressure<br />y los distribuye por espacio.</div>"]
-      style 27 fill:#b45309,stroke:#7d3a06,color:#ffffff
-      28["<div style='font-weight: bold'>Event Bus</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ]</div><div style='font-size: 80%; margin-top:10px'>Distribuye eventos de dominio<br />y soporta procesos<br />asíncronos.</div>"]
-      style 28 fill:#b45309,stroke:#7d3a06,color:#ffffff
-      29[("<div style='font-weight: bold'>Conversation Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Estado mínimo de<br />conversación, TTL y<br />referencias de confirmación.</div>")]
-      style 29 fill:#334155,stroke:#232d3b,color:#ffffff
+      10["<div style='font-weight: bold'>RabbitMQ</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ]</div><div style='font-size: 80%; margin-top:10px'>Separa comandos durables y<br />eventos de dominio en dos<br />exchanges.</div>"]
+      style 10 fill:#ffffff,stroke:#444444,color:#444444
+      18["<div style='font-weight: bold'>Conversation Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Conversaciones, turnos,<br />memoria, confirmaciones y<br />outbox.</div>"]
+      style 18 fill:#ffffff,stroke:#444444,color:#444444
+      28["<div style='font-weight: bold'>Parking Discovery Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Búsqueda geoespacial sobre<br />una proyección asíncrona.</div>"]
+      style 28 fill:#ffffff,stroke:#444444,color:#444444
+      31["<div style='font-weight: bold'>Reservation Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Valida disponibilidad y<br />controla el ciclo de vida de<br />la reserva.</div>"]
+      style 31 fill:#ffffff,stroke:#444444,color:#444444
+      9["<div style='font-weight: bold'>API Gateway</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Valida JWT, enruta<br />operaciones y agrega el<br />resumen para propietarios.</div>"]
+      style 9 fill:#ffffff,stroke:#444444,color:#444444
     end
 
-    21-. "<div>Consume cambios de oferta y<br />reserva</div><div style='font-size: 70%'>[AMQP]</div>" .->28
-    14-. "<div>Entrega mensaje autenticado</div><div style='font-size: 70%'></div>" .->15
-    15-. "<div>Solicita intención<br />estructurada</div><div style='font-size: 70%'></div>" .->16
-    15-. "<div>Ejecuta herramienta permitida</div><div style='font-size: 70%'></div>" .->17
-    15-. "<div>Valida confirmación antes del<br />comando</div><div style='font-size: 70%'></div>" .->18
-    15-. "<div>Publica resultado auditable</div><div style='font-size: 70%'></div>" .->19
-    16-. "<div>Envía contexto mínimo y<br />esquema de salida</div><div style='font-size: 70%'>[HTTPS]</div>" .->6
-    17-. "<div>searchParking,<br />getParkingDetails</div><div style='font-size: 70%'>[HTTPS/mTLS]</div>" .->21
-    17-. "<div>Publica HoldReservation y<br />ConfirmReservation</div><div style='font-size: 70%'>[AMQP]</div>" .->27
-    18-. "<div>Lee token de confirmación y<br />expiración</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->29
-    19-. "<div>Publica eventos del agente</div><div style='font-size: 70%'>[AMQP]</div>" .->28
+    9-. "<div>Turnos, propuestas y<br />confirmaciones</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->43
+    43-. "<div>Delega el caso de uso<br />autenticado</div><div style='font-size: 70%'></div>" .->44
+    44-. "<div>Reconoce comandos directos y<br />aplica un conjunto cerrado de<br />acciones</div><div style='font-size: 70%'></div>" .->45
+    44-. "<div>Solicita una intención<br />estructurada</div><div style='font-size: 70%'></div>" .->46
+    46-. "<div>Valida el JSON recibido</div><div style='font-size: 70%'></div>" .->45
+    46-. "<div>Envía el mensaje y el<br />contexto acotado</div><div style='font-size: 70%'>[HTTPS]</div>" .->4
+    44-. "<div>Consulta candidatos y<br />revisiones</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->28
+    44-. "<div>Consulta reservas y<br />resultados</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->31
+    44-. "<div>Guarda memoria y consume la<br />aprobación junto con el<br />outbox</div><div style='font-size: 70%'>[SQL]</div>" .->18
+    44-. "<div>El relay publica el comando<br />autorizado</div><div style='font-size: 70%'>[AMQP]</div>" .->10
+    9-. "<div>Enruta búsquedas</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->28
+    9-. "<div>Enruta comandos y consultas<br />de reservas</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->31
+    28-. "<div>Consume revisiones aceptadas<br />y cambios de reservas</div><div style='font-size: 70%'>[AMQP]</div>" .->10
+    31-. "<div>Consume comandos y publica<br />eventos de reserva</div><div style='font-size: 70%'>[AMQP]</div>" .->10
 
   end

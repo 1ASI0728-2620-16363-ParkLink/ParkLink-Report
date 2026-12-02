@@ -1,353 +1,212 @@
-workspace "ParkLink Microservices Architecture" "C4 model for ParkLink with a conversational reservation agent." {
+workspace "ParkLink Microservices Architecture" "Modelo C4 del incremento TF1 desplegado." {
+    !impliedRelationships false
 
     model {
-        driver = person "Conductor" "Busca, compara y reserva estacionamientos desde la aplicación o el chat." {
-            tags "Person"
-        }
+        driver = person "Conductor" "Busca estacionamientos y gestiona sus reservas."
+        owner = person "Propietario" "Publica cocheras y monitorea espacios, reservas e ingresos."
+        maps = softwareSystem "OpenStreetMap" "Provee los mosaicos del mapa de ParkLink."
+        nvidia = softwareSystem "API NVIDIA NIM" "Nemotron propone intenciones estructuradas para LINK."
 
-        owner = person "Propietario" "Publica espacios y administra disponibilidad, precios e ingresos." {
-            tags "Person"
-        }
+        parklink = softwareSystem "ParkLink" "Búsqueda, publicación y reserva de estacionamientos." {
+            landing = container "Landing Page" "Presenta ParkLink y sus recorridos de uso." "Web"
+            mobile = container "Aplicación móvil" "Búsqueda, reservas, publicación de espacios y asistente LINK." "Flutter"
+            web = container "Panel web de propietarios" "Monitoreo de espacios, reservas e ingresos." "React / TypeScript / Nginx"
+            gateway = container "API Gateway" "Valida JWT, enruta operaciones y agrega el resumen para propietarios." "NestJS / TypeScript"
+            rabbit = container "RabbitMQ" "Separa comandos durables y eventos de dominio en dos exchanges." "RabbitMQ"
+            redis = container "Redis" "Provisionado en Compose; la búsqueda de TF1 consulta PostGIS." "Redis"
 
-        support = person "Operador de soporte" "Supervisa operaciones, auditoría e incidentes." {
-            tags "Person"
-        }
+            identityDb = container "Identity Database" "Usuarios, credenciales y roles." "PostgreSQL"
+            supplyDb = container "Supply Database" "Espacios y revisiones de la oferta." "PostgreSQL"
+            discoveryDb = container "Discovery Database" "Documentos y proyección geoespacial de búsqueda." "PostgreSQL / PostGIS"
+            reservationDb = container "Reservation Database" "Reservas, operaciones y restricciones de concurrencia." "PostgreSQL"
+            paymentDb = container "Payment Database" "Pagos, intentos y deduplicación de operaciones." "PostgreSQL"
+            notificationDb = container "Notification Database" "Bandeja y preferencias." "PostgreSQL"
+            agentDb = container "Conversation Store" "Conversaciones, turnos, memoria, confirmaciones y outbox." "PostgreSQL"
+            auditDb = container "Audit Log Store" "Eventos de auditoría con identificadores de correlación." "PostgreSQL"
 
-        maps = softwareSystem "Proveedor de mapas" "Geocodificación, distancias y mapas." {
-            tags "External"
-        }
-
-        paymentProvider = softwareSystem "Pasarela de pagos" "Autoriza cobros y reembolsos." {
-            tags "External"
-        }
-
-        llmProvider = softwareSystem "Proveedor de modelo de lenguaje" "Interpreta lenguaje natural; no ejecuta operaciones de negocio." {
-            tags "External"
-        }
-
-        notificationProvider = softwareSystem "Proveedores de notificación" "Entrega mensajes push y correo electrónico." {
-            tags "External"
-        }
-
-        objectStorage = softwareSystem "Object Storage" "Almacena fotografías privadas de estacionamientos." {
-            tags "External"
-        }
-
-        parklink = softwareSystem "ParkLink" "Plataforma de búsqueda, reserva y monetización de estacionamientos." {
-            mobile = container "Aplicación móvil" "Experiencia para conductores y propietarios, incluido el chat." "Flutter" {
-                tags "Application"
+            identity = container "Identity Service" "Registro, inicio de sesión y tokens con roles." "NestJS / TypeScript" {
+                idApi = component "AccountsController" "Expone registro, inicio de sesión, monitoreo y perfil." "REST"
+                idApp = component "Accounts" "Gestiona cuentas y emite sesiones con alcance por rol." "TypeScript"
+                idPassword = component "password.ts" "Deriva y verifica hashes con sal." "Node.js / scrypt"
             }
-
-            web = container "Panel web de monitoreo" "Permite a propietarios monitorear espacios, reservas e ingresos." "React / TypeScript" {
-                tags "Application"
+            supply = container "Parking Supply Service" "Publicación, revisión y consulta de cocheras." "NestJS / TypeScript" {
+                spApi = component "SupplyController" "Expone operaciones de oferta para propietarios." "REST"
+                spApp = component "Supply" "Valida propiedad y guarda propuestas y resultados de revisión." "TypeScript"
+                spSchedule = component "schedule.ts" "Valida ventanas de disponibilidad." "TypeScript"
             }
-
-            gateway = container "API Gateway" "Punto de entrada; valida JWT, limita tráfico y enruta solicitudes." "NestJS / TypeScript" {
-                tags "Gateway"
+            discovery = container "Parking Discovery Service" "Búsqueda geoespacial sobre una proyección asíncrona." "NestJS / TypeScript" {
+                dsApi = component "DiscoveryController" "Expone búsqueda y detalle de espacio." "REST"
+                dsApp = component "Discovery" "Aplica revisiones, filtra y ordena opciones en PostGIS." "TypeScript"
             }
-
-            agent = container "Agente conversacional de reservas" "Comprende la intención, consulta opciones y orquesta reservas con confirmación humana." "NestJS / TypeScript" {
-                tags "Microservice,AI"
-
-                chatController = component "Chat Controller" "Recibe mensajes y transmite respuestas del agente." "REST/WebSocket Controller"
-                conversationOrchestrator = component "Conversation Orchestrator" "Mantiene el estado del diálogo y coordina cada turno." "Application Service"
-                intentInterpreter = component "Intent Interpreter" "Convierte lenguaje natural en intención y parámetros estructurados." "LLM Adapter"
-                toolRegistry = component "Tool Registry" "Expone únicamente herramientas permitidas de búsqueda y reserva." "Allowlisted Ports"
-                confirmationPolicy = component "Confirmation Policy" "Exige confirmación explícita antes de reservar, pagar, cancelar o extender." "Domain Policy"
-                agentAudit = component "Agent Audit Publisher" "Registra intención, herramientas, confirmación y resultado sin almacenar razonamiento interno." "Event Publisher"
+            reservation = container "Reservation Service" "Valida disponibilidad y controla el ciclo de vida de la reserva." "NestJS / TypeScript" {
+                rsApi = component "ReservationsController" "Acepta comandos y consulta operaciones y reservas." "REST"
+                rsApp = component "Reservations" "Procesa retención, confirmación, cancelación y expiración." "TypeScript"
+                rsRules = component "reservation.ts" "Valida intervalos, cotización, confirmación y reembolso." "TypeScript"
             }
-
-            identity = container "Identity Service" "Registro, autenticación, roles, perfiles y tokens delegados." "NestJS / TypeScript" {
-                tags "Microservice"
+            payment = container "Payment Service" "Procesa pagos y reembolsos con el adaptador sandbox de TF1." "NestJS / TypeScript" {
+                pyApi = component "PaymentsController" "Expone consultas por actor y entrada de webhook por proveedor." "REST"
+                pyApp = component "Payments" "Procesa intentos y reembolsos; publica los resultados." "TypeScript"
+                pySandbox = component "SandboxGateway" "Simula aprobación, rechazo y devolución." "TypeScript"
             }
-
-            discovery = container "Parking Discovery Service" "Búsqueda geoespacial, filtros, detalle y disponibilidad visible." "NestJS / TypeScript" {
-                tags "Microservice"
+            notification = container "Notification Service" "Genera notificaciones internas a partir de eventos." "NestJS / TypeScript" {
+                ntApi = component "NotificationsController" "Consulta bandeja y actualiza lectura y preferencias." "REST"
+                ntApp = component "notify" "Convierte eventos de reserva y pago en notificaciones deduplicadas." "TypeScript"
             }
-
-            supply = container "Parking Supply Service" "Publicación de espacios, horarios, precios y estado de la oferta." "NestJS / TypeScript" {
-                tags "Microservice"
+            agent = container "LINK — Agente conversacional" "Harness propio: interpreta, consulta y prepara acciones con confirmación humana." "NestJS / TypeScript" {
+                agApi = component "CopilotController" "Expone turnos, propuestas, confirmaciones y estado." "REST /link"
+                agApp = component "Copilot" "Coordina memoria, consultas, cotización, confirmación y seguimiento." "TypeScript"
+                agIntent = component "IntentSchema / directIntent" "Valida las intenciones permitidas y reconoce solicitudes directas." "Zod / TypeScript"
+                agNvidia = component "NvidiaIntentProvider" "Envía contexto acotado a Nemotron y valida la respuesta estructurada." "HTTPS / JSON"
             }
-
-            reservation = container "Reservation Service" "Autoridad del ciclo de vida de reservas y control de concurrencia." "NestJS / TypeScript" {
-                tags "Microservice,CoreDomain"
-            }
-
-            payment = container "Payment Service" "Pagos, idempotencia, webhooks, reembolsos y comprobantes." "NestJS / TypeScript" {
-                tags "Microservice"
-            }
-
-            notification = container "Notification Service" "Notificaciones asíncronas por push y correo." "NestJS / TypeScript" {
-                tags "Microservice"
-            }
-
-            audit = container "Audit Service" "Trazabilidad inmutable de operaciones críticas y acciones del agente." "NestJS / TypeScript" {
-                tags "Microservice"
-            }
-
-            reservationBroker = container "Reservation Command Broker" "Recibe comandos durables de reserva, aplica backpressure y los distribuye por espacio." "RabbitMQ / Quorum Queues" {
-                tags "Queue"
-            }
-
-            eventBus = container "Event Bus" "Distribuye eventos de dominio y soporta procesos asíncronos." "RabbitMQ" {
-                tags "Queue"
-            }
-
-            agentStore = container "Conversation Store" "Estado mínimo de conversación, TTL y referencias de confirmación." "PostgreSQL" {
-                tags "Database"
-            }
-
-            identityDb = container "Identity Database" "Usuarios, credenciales, roles y perfiles." "PostgreSQL" {
-                tags "Database"
-            }
-
-            discoveryIndex = container "Discovery Index" "Proyección geoespacial y disponibilidad visible." "Redis / Search Index" {
-                tags "Database"
-            }
-
-            supplyDb = container "Supply Database" "Espacios, horarios y precios." "PostgreSQL" {
-                tags "Database"
-            }
-
-            reservationDb = container "Reservation Database" "Reservas, retenciones e historial de estados." "PostgreSQL" {
-                tags "Database"
-            }
-
-            paymentDb = container "Payment Database" "Transacciones, claves de idempotencia y webhooks procesados." "PostgreSQL" {
-                tags "Database"
-            }
-
-            notificationDb = container "Notification Database" "Preferencias y estado de entregas." "PostgreSQL" {
-                tags "Database"
-            }
-
-            auditDb = container "Audit Log Store" "Eventos append-only y correlation IDs." "PostgreSQL" {
-                tags "Database"
+            audit = container "Audit Service" "Registra y permite consultar eventos auditables." "NestJS / TypeScript" {
+                auApi = component "AuditController" "Expone consultas de auditoría con acceso restringido." "REST"
+                auApp = component "audit" "Deduplica y persiste eventos con correlación." "TypeScript"
             }
         }
 
-        driver -> parklink "Busca y reserva mediante interfaz visual o conversación" "HTTPS"
-        owner -> parklink "Publica y administra espacios" "HTTPS"
-        support -> parklink "Consulta auditoría e incidentes" "HTTPS"
-        parklink -> maps "Consulta mapas y geocodificación" "HTTPS"
-        parklink -> paymentProvider "Procesa cobros y reembolsos" "HTTPS/Webhooks"
-        parklink -> llmProvider "Solicita interpretación de lenguaje natural" "HTTPS"
-        parklink -> notificationProvider "Envía notificaciones" "HTTPS"
-        parklink -> objectStorage "Almacena fotografías" "S3 API"
+        driver -> parklink "Busca y reserva estacionamientos"
+        owner -> parklink "Publica cocheras y monitorea su actividad"
+        parklink -> maps "Carga el mapa" "HTTPS"
+        parklink -> nvidia "Solicita una intención estructurada" "HTTPS"
+        driver -> landing "Conoce ParkLink" "HTTPS"
+        owner -> landing "Conoce ParkLink" "HTTPS"
+        driver -> mobile "Busca, reserva y conversa con LINK"
+        owner -> mobile "Publica y edita cocheras"
+        owner -> web "Monitorea sus espacios y reservas" "HTTPS"
+        mobile -> maps "Carga mosaicos" "HTTPS"
+        mobile -> gateway "Consume la API, incluido el chat" "HTTPS / REST"
+        web -> gateway "Inicia sesión y consulta el panel" "HTTPS / REST"
 
-        driver -> mobile "Usa la app y conversa con el agente" "HTTPS/WebSocket"
-        owner -> mobile "Gestiona funciones principales" "HTTPS"
-        owner -> web "Monitorea espacios, reservas e ingresos" "HTTPS"
+        gateway -> identity "Enruta autenticación y perfil" "HTTP / JWT"
+        gateway -> supply "Enruta gestión de espacios" "HTTP / JWT"
+        gateway -> discovery "Enruta búsquedas" "HTTP / JWT"
+        gateway -> reservation "Enruta comandos y consultas de reservas" "HTTP / JWT"
+        gateway -> payment "Enruta consultas de pago" "HTTP / JWT"
+        gateway -> notification "Enruta consultas y preferencias" "HTTP / JWT"
+        gateway -> agent "Enruta solicitudes de LINK" "HTTP / JWT"
+        gateway -> audit "Enruta consultas de auditoría" "HTTP / JWT"
 
-        mobile -> gateway "Consume APIs y canal de chat" "HTTPS/WebSocket"
-        web -> gateway "Consulta datos de monitoreo" "HTTPS"
+        identity -> identityDb "Lee y escribe usuarios" "SQL"
+        supply -> supplyDb "Persiste oferta y revisiones" "SQL"
+        discovery -> discoveryDb "Lee y escribe la proyección" "SQL / PostGIS"
+        reservation -> reservationDb "Persiste reservas y operaciones" "SQL"
+        payment -> paymentDb "Persiste intentos y devoluciones" "SQL"
+        notification -> notificationDb "Persiste bandeja y preferencias" "SQL"
+        agent -> agentDb "Persiste turnos, propuestas y confirmaciones" "SQL"
+        audit -> auditDb "Inserta y consulta trazas" "SQL"
 
-        gateway -> agent "Enruta /chat con identidad delegada" "HTTPS"
-        gateway -> identity "Enruta autenticación y perfiles" "HTTPS"
-        gateway -> discovery "Enruta búsquedas y detalle" "HTTPS"
-        gateway -> supply "Enruta gestión de espacios" "HTTPS"
-        gateway -> reservation "Enruta consultas y estado de reserva" "HTTPS"
-        gateway -> reservationBroker "Publica comandos visuales autenticados" "AMQP"
-        gateway -> payment "Enruta consultas de pago" "HTTPS"
+        identity -> rabbit "Publica eventos de cuenta" "AMQP"
+        supply -> rabbit "Propone revisiones y consume su resultado" "AMQP"
+        discovery -> rabbit "Consume revisiones aceptadas y cambios de reservas" "AMQP"
+        reservation -> rabbit "Consume comandos y publica eventos de reserva" "AMQP"
+        payment -> rabbit "Consume solicitudes y publica resultados financieros" "AMQP"
+        notification -> rabbit "Consume eventos notificables" "AMQP"
+        audit -> rabbit "Consume eventos auditables" "AMQP"
+        agent -> rabbit "Publica comandos confirmados desde su outbox y eventos de auditoría" "AMQP"
+        agent -> nvidia "Envía contexto e instrucciones de salida" "HTTPS"
+        agent -> discovery "Busca y verifica ofertas" "HTTP / JWT"
+        agent -> reservation "Consulta reservas y resultados de comandos" "HTTP / JWT"
 
-        agent -> llmProvider "Interpreta intención y redacta respuestas" "HTTPS"
-        agent -> identity "Valida actor y permisos delegados" "HTTPS/mTLS"
-        agent -> discovery "Ejecuta herramientas de búsqueda permitidas" "HTTPS/mTLS"
-        agent -> reservationBroker "Publica Hold, Confirm, Cancel y Extend confirmados" "AMQP"
-        agent -> agentStore "Guarda estado mínimo y confirmaciones" "SQL/TLS"
-        agent -> eventBus "Publica AgentActionRequested y AgentActionCompleted" "AMQP"
+        gateway -> idApi "Autenticación y perfil" "HTTP / JWT"
+        idApi -> idApp "Delega registro y sesión"
+        idApp -> idPassword "Deriva o verifica el hash"
+        idApp -> identityDb "Lee usuarios y registra altas" "SQL"
+        idApp -> rabbit "Publica mediante el relay del outbox" "AMQP"
+        gateway -> spApi "Operaciones de oferta" "HTTP / JWT"
+        spApi -> spApp "Delega publicación y edición"
+        spApp -> spSchedule "Valida ventanas"
+        spApp -> supplyDb "Guarda oferta y outbox" "SQL"
+        spApp -> rabbit "Intercambia resultados de revisión mediante el runtime" "AMQP"
+        gateway -> dsApi "Búsqueda y detalle" "HTTP / JWT"
+        dsApi -> dsApp "Delega consulta"
+        rabbit -> dsApp "Entrega cambios a través del consumidor" "AMQP"
+        dsApp -> discoveryDb "Consulta y actualiza la proyección" "SQL / PostGIS"
+        gateway -> rsApi "Comandos y consultas" "HTTP / JWT"
+        rsApi -> rsApp "Admite operaciones y consulta su estado"
+        rsApp -> rsRules "Aplica reglas y calcula importes"
+        rsApp -> reservationDb "Guarda estado y outbox" "SQL"
+        rsApp -> rabbit "Procesa comandos y eventos mediante el runtime" "AMQP"
+        gateway -> pyApi "Consultas y webhook" "HTTP"
+        pyApi -> pyApp "Consulta pagos y procesa el webhook configurado"
+        pyApp -> pySandbox "Simula cobro y reembolso en TF1"
+        pyApp -> paymentDb "Guarda intentos y eventos salientes" "SQL"
+        pyApp -> rabbit "Consume solicitudes y comunica resultados mediante el runtime" "AMQP"
+        gateway -> ntApi "Bandeja y preferencias" "HTTP / JWT"
+        ntApi -> notificationDb "Lee y actualiza bandeja y preferencias" "SQL"
+        rabbit -> ntApp "Entrega eventos mediante el consumidor" "AMQP"
+        ntApp -> notificationDb "Inserta notificaciones" "SQL"
+        gateway -> agApi "Turnos, propuestas y confirmaciones" "HTTP / JWT"
+        agApi -> agApp "Delega el caso de uso autenticado"
+        agApp -> agIntent "Reconoce comandos directos y aplica un conjunto cerrado de acciones"
+        agApp -> agNvidia "Solicita una intención estructurada"
+        agNvidia -> agIntent "Valida el JSON recibido"
+        agNvidia -> nvidia "Envía el mensaje y el contexto acotado" "HTTPS"
+        agApp -> discovery "Consulta candidatos y revisiones" "HTTP / JWT"
+        agApp -> reservation "Consulta reservas y resultados" "HTTP / JWT"
+        agApp -> agentDb "Guarda memoria y consume la aprobación junto con el outbox" "SQL"
+        agApp -> rabbit "El relay publica el comando autorizado" "AMQP"
+        gateway -> auApi "Consulta de trazas" "HTTP / JWT"
+        auApi -> auditDb "Consulta eventos por alcance" "SQL"
+        rabbit -> auApp "Entrega eventos mediante el consumidor" "AMQP"
+        auApp -> auditDb "Inserta el evento si no existe" "SQL"
 
-        identity -> identityDb "Lee y escribe identidad propia" "SQL/TLS"
-        discovery -> discoveryIndex "Consulta proyección de lectura" "Redis protocol/TLS"
-        discovery -> maps "Obtiene distancias y geocodificación" "HTTPS"
-        supply -> supplyDb "Lee y escribe oferta propia" "SQL/TLS"
-        supply -> objectStorage "Genera referencias de fotografías" "S3 API"
-        reservation -> reservationDb "Controla reservas y retenciones" "SQL/TLS"
-        payment -> paymentDb "Registra pagos e idempotencia" "SQL/TLS"
-        payment -> paymentProvider "Autoriza cobros y reembolsos" "HTTPS/Webhooks"
-        notification -> notificationDb "Registra preferencias y entregas" "SQL/TLS"
-        notification -> notificationProvider "Envía push y correo" "HTTPS"
-        audit -> auditDb "Inserta eventos inmutables" "SQL/TLS"
-
-        reservationBroker -> reservation "Entrega comandos durables particionados por spaceId" "AMQP"
-
-        supply -> eventBus "Publica SpacePublished y PriceChanged" "AMQP"
-        reservation -> eventBus "Publica ReservationHeld, ReservationConfirmationRequested, Confirmed, Cancelled y Expired" "AMQP"
-        payment -> eventBus "Consume ReservationConfirmationRequested; publica PaymentAuthorized o Failed" "AMQP"
-        discovery -> eventBus "Consume cambios de oferta y reserva" "AMQP"
-        notification -> eventBus "Consume eventos notificables" "AMQP"
-        audit -> eventBus "Consume eventos auditables" "AMQP"
-
-        chatController -> conversationOrchestrator "Entrega mensaje autenticado"
-        conversationOrchestrator -> intentInterpreter "Solicita intención estructurada"
-        conversationOrchestrator -> toolRegistry "Ejecuta herramienta permitida"
-        conversationOrchestrator -> confirmationPolicy "Valida confirmación antes del comando"
-        conversationOrchestrator -> agentAudit "Publica resultado auditable"
-        intentInterpreter -> llmProvider "Envía contexto mínimo y esquema de salida" "HTTPS"
-        toolRegistry -> discovery "searchParking, getParkingDetails" "HTTPS/mTLS"
-        toolRegistry -> reservationBroker "Publica HoldReservation y ConfirmReservation" "AMQP"
-        confirmationPolicy -> agentStore "Lee token de confirmación y expiración" "SQL/TLS"
-        agentAudit -> eventBus "Publica eventos del agente" "AMQP"
-
-        production = deploymentEnvironment "Production" {
-            mobileDevices = deploymentNode "Mobile Devices" "Dispositivos de conductores y propietarios." "iOS / Android" {
-                tags "DeploymentNode"
+        tf1 = deploymentEnvironment "TF1" {
+            deploymentNode "Dispositivos móviles" "Comprobado en iPhone 16e." "iOS / Android" {
                 containerInstance mobile
             }
-
-            edgeNetwork = deploymentNode "Edge Network" "Entrega la aplicación web y protege la entrada pública." "CDN / WAF / API Gateway" {
-                tags "DeploymentNode"
-                containerInstance web
-                containerInstance gateway
+            deploymentNode "Vercel" "Sitio de presentación." "Hosting estático" {
+                containerInstance landing
             }
-
-            applicationPlatform = deploymentNode "Application Platform" "Ejecuta microservicios stateless con escalamiento horizontal." "Managed Kubernetes" {
-                tags "DeploymentNode"
-                containerInstance agent
-                containerInstance identity
-                containerInstance discovery
-                containerInstance supply
-                containerInstance reservation
-                containerInstance payment
-                containerInstance notification
-                containerInstance audit
-            }
-
-            messagingCluster = deploymentNode "Messaging Cluster" "Separa comandos de reserva y eventos de dominio." "RabbitMQ Cluster" {
-                tags "DeploymentNode"
-                containerInstance reservationBroker
-                containerInstance eventBus
-            }
-
-            dataPlatform = deploymentNode "Managed Data Platform" "Aísla los almacenes lógicos de cada servicio." "PostgreSQL / Redis" {
-                tags "DeploymentNode"
-                containerInstance agentStore
-                containerInstance identityDb
-                containerInstance discoveryIndex
-                containerInstance supplyDb
-                containerInstance reservationDb
-                containerInstance paymentDb
-                containerInstance notificationDb
-                containerInstance auditDb
+            deploymentNode "Hostinger KVM 8" "VPS de demostración." "Linux / Coolify / Docker Compose" {
+                proxy = infrastructureNode "Proxy de Coolify" "Termina TLS; publica el panel y la API." "Traefik / HTTPS"
+                publicWeb = containerInstance web
+                publicApi = containerInstance gateway
+                deploymentNode "Red privada de ParkLink" "Servicios sin puertos públicos." "Docker" {
+                    containerInstance identity
+                    containerInstance supply
+                    containerInstance discovery
+                    containerInstance reservation
+                    containerInstance payment
+                    containerInstance notification
+                    containerInstance agent
+                    containerInstance audit
+                    containerInstance rabbit
+                    containerInstance redis
+                    containerInstance identityDb
+                    containerInstance supplyDb
+                    containerInstance discoveryDb
+                    containerInstance reservationDb
+                    containerInstance paymentDb
+                    containerInstance notificationDb
+                    containerInstance agentDb
+                    containerInstance auditDb
+                }
+                proxy -> publicWeb "Sirve parklink.centinella.tech" "HTTP :8080"
+                proxy -> publicApi "Enruta la API pública" "HTTP :3000"
             }
         }
-
     }
 
     views {
-        systemLandscape "ParkLinkSystemLandscape" "Ecosistema de ParkLink y sistemas externos relevantes." {
-            include parklink
-            include maps
-            include paymentProvider
-            include llmProvider
-            include notificationProvider
-            include objectStorage
+        systemLandscape "ParkLinkSystemLandscape" "Servicios externos del entorno de ParkLink." {
+            include parklink maps nvidia
             autolayout lr
         }
-
-        systemContext parklink "ParkLinkSystemContext" "Contexto de ParkLink y sus dependencias externas." {
+        systemContext parklink "ParkLinkSystemContext" "Contexto del producto desplegado para TF1." {
             include *
             autolayout lr
         }
-
-        container parklink "ParkLinkMicroservices" "Microservicios, almacenes propios y comunicación de ParkLink." {
-            include driver
-            include owner
-            include support
-            include mobile
-            include web
-            include gateway
-            include agent
-            include identity
-            include discovery
-            include supply
-            include reservation
-            include payment
-            include notification
-            include audit
-            include reservationBroker
-            include eventBus
-            include maps
-            include paymentProvider
-            include llmProvider
-            include notificationProvider
-            include objectStorage
-            autolayout tb
-        }
-
-        component agent "ConversationalAgentComponents" "Componentes internos y límites del agente conversacional." {
+        container parklink "ParkLinkMicroservices" "Clientes, pasarela, microservicios y almacenes del incremento." {
             include *
             autolayout tb
         }
-
-        deployment * production "ParkLinkProductionDeployment" "Despliegue de producción de ParkLink." {
+        component agent "ConversationalAgentComponents" "Harness propio de LINK y sus dependencias." {
             include *
             autolayout tb
         }
-
-        styles {
-            element "Person" {
-                shape Person
-                background #17324d
-                color #ffffff
-            }
-
-            element "Software System" {
-                background #1f5f8b
-                color #ffffff
-            }
-
-            element "External" {
-                background #6b7280
-                color #ffffff
-            }
-
-            element "Application" {
-                background #0f766e
-                color #ffffff
-            }
-
-            element "Gateway" {
-                background #7c3aed
-                color #ffffff
-            }
-
-            element "Microservice" {
-                background #2563eb
-                color #ffffff
-            }
-
-            element "AI" {
-                background #9333ea
-                color #ffffff
-            }
-
-            element "CoreDomain" {
-                background #dc2626
-                color #ffffff
-            }
-
-            element "Database" {
-                shape Cylinder
-                background #334155
-                color #ffffff
-            }
-
-            element "Queue" {
-                shape Pipe
-                background #b45309
-                color #ffffff
-            }
-
-            element "DeploymentNode" {
-                background #e2e8f0
-                color #0f172a
-            }
-
-            relationship "Relationship" {
-                color #475569
-                routing Orthogonal
-            }
+        deployment parklink tf1 "ParkLinkProductionDeployment" "Despliegue de demostración TF1 en Hostinger." {
+            include *
+            autolayout tb
         }
     }
 }

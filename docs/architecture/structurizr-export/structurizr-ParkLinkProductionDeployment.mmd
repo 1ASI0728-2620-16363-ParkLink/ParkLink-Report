@@ -1,103 +1,104 @@
 graph TB
   linkStyle default fill:#ffffff
 
-  subgraph diagram ["Deployment View: Production"]
+  subgraph diagram ["Deployment View: ParkLink - TF1"]
     style diagram fill:#ffffff,stroke:#ffffff
 
-    subgraph 115 ["Messaging Cluster"]
-      style 115 fill:#ffffff,stroke:#9ea2a8,color:#0f172a
+    subgraph 131 ["Dispositivos móviles"]
+      style 131 fill:#ffffff,stroke:#444444,color:#444444
 
-      116["<div style='font-weight: bold'>Reservation Command Broker</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ / Quorum Queues]</div><div style='font-size: 80%; margin-top:10px'>Recibe comandos durables de<br />reserva, aplica backpressure<br />y los distribuye por espacio.</div>"]
-      style 116 fill:#b45309,stroke:#7d3a06,color:#ffffff
-      120["<div style='font-weight: bold'>Event Bus</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ]</div><div style='font-size: 80%; margin-top:10px'>Distribuye eventos de dominio<br />y soporta procesos<br />asíncronos.</div>"]
-      style 120 fill:#b45309,stroke:#7d3a06,color:#ffffff
+      132["<div style='font-weight: bold'>Aplicación móvil</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flutter]</div><div style='font-size: 80%; margin-top:10px'>Búsqueda, reservas,<br />publicación de espacios y<br />asistente LINK.</div>"]
+      style 132 fill:#ffffff,stroke:#444444,color:#444444
     end
 
-    subgraph 128 ["Managed Data Platform"]
-      style 128 fill:#ffffff,stroke:#9ea2a8,color:#0f172a
+    subgraph 133 ["Vercel"]
+      style 133 fill:#ffffff,stroke:#444444,color:#444444
 
-      129[("<div style='font-weight: bold'>Conversation Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Estado mínimo de<br />conversación, TTL y<br />referencias de confirmación.</div>")]
-      style 129 fill:#334155,stroke:#232d3b,color:#ffffff
-      131[("<div style='font-weight: bold'>Identity Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Usuarios, credenciales, roles<br />y perfiles.</div>")]
-      style 131 fill:#334155,stroke:#232d3b,color:#ffffff
-      133[("<div style='font-weight: bold'>Discovery Index</div><div style='font-size: 70%; margin-top: 0px'>[Container: Redis / Search Index]</div><div style='font-size: 80%; margin-top:10px'>Proyección geoespacial y<br />disponibilidad visible.</div>")]
-      style 133 fill:#334155,stroke:#232d3b,color:#ffffff
-      135[("<div style='font-weight: bold'>Supply Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Espacios, horarios y precios.</div>")]
-      style 135 fill:#334155,stroke:#232d3b,color:#ffffff
-      137[("<div style='font-weight: bold'>Reservation Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Reservas, retenciones e<br />historial de estados.</div>")]
-      style 137 fill:#334155,stroke:#232d3b,color:#ffffff
-      139[("<div style='font-weight: bold'>Payment Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Transacciones, claves de<br />idempotencia y webhooks<br />procesados.</div>")]
-      style 139 fill:#334155,stroke:#232d3b,color:#ffffff
-      141[("<div style='font-weight: bold'>Notification Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Preferencias y estado de<br />entregas.</div>")]
-      style 141 fill:#334155,stroke:#232d3b,color:#ffffff
-      143[("<div style='font-weight: bold'>Audit Log Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Eventos append-only y<br />correlation IDs.</div>")]
-      style 143 fill:#334155,stroke:#232d3b,color:#ffffff
+      134["<div style='font-weight: bold'>Landing Page</div><div style='font-size: 70%; margin-top: 0px'>[Container: Web]</div><div style='font-size: 80%; margin-top:10px'>Presenta ParkLink y sus<br />recorridos de uso.</div>"]
+      style 134 fill:#ffffff,stroke:#444444,color:#444444
     end
 
-    subgraph 91 ["Mobile Devices"]
-      style 91 fill:#ffffff,stroke:#9ea2a8,color:#0f172a
+    subgraph 135 ["Hostinger KVM 8"]
+      style 135 fill:#ffffff,stroke:#444444,color:#444444
 
-      92["<div style='font-weight: bold'>Aplicación móvil</div><div style='font-size: 70%; margin-top: 0px'>[Container: Flutter]</div><div style='font-size: 80%; margin-top:10px'>Experiencia para conductores<br />y propietarios, incluido el<br />chat.</div>"]
-      style 92 fill:#0f766e,stroke:#0a524d,color:#ffffff
+      136["<div style='font-weight: bold'>Proxy de Coolify</div><div style='font-size: 70%; margin-top: 0px'>[Infrastructure Node: Traefik / HTTPS]</div><div style='font-size: 80%; margin-top:10px'>Termina TLS; publica el panel<br />y la API.</div>"]
+      style 136 fill:#ffffff,stroke:#444444,color:#444444
+      137["<div style='font-weight: bold'>Panel web de propietarios</div><div style='font-size: 70%; margin-top: 0px'>[Container: React / TypeScript / Nginx]</div><div style='font-size: 80%; margin-top:10px'>Monitoreo de espacios,<br />reservas e ingresos.</div>"]
+      style 137 fill:#ffffff,stroke:#444444,color:#444444
+      138["<div style='font-weight: bold'>API Gateway</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Valida JWT, enruta<br />operaciones y agrega el<br />resumen para propietarios.</div>"]
+      style 138 fill:#ffffff,stroke:#444444,color:#444444
+      subgraph 141 ["Red privada de ParkLink"]
+        style 141 fill:#ffffff,stroke:#444444,color:#444444
+
+        142["<div style='font-weight: bold'>Identity Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Registro, inicio de sesión y<br />tokens con roles.</div>"]
+        style 142 fill:#ffffff,stroke:#444444,color:#444444
+        144["<div style='font-weight: bold'>Parking Supply Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Publicación, revisión y<br />consulta de cocheras.</div>"]
+        style 144 fill:#ffffff,stroke:#444444,color:#444444
+        146["<div style='font-weight: bold'>Parking Discovery Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Búsqueda geoespacial sobre<br />una proyección asíncrona.</div>"]
+        style 146 fill:#ffffff,stroke:#444444,color:#444444
+        148["<div style='font-weight: bold'>Reservation Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Valida disponibilidad y<br />controla el ciclo de vida de<br />la reserva.</div>"]
+        style 148 fill:#ffffff,stroke:#444444,color:#444444
+        150["<div style='font-weight: bold'>Payment Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Procesa pagos y reembolsos<br />con el adaptador sandbox de<br />TF1.</div>"]
+        style 150 fill:#ffffff,stroke:#444444,color:#444444
+        152["<div style='font-weight: bold'>Notification Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Genera notificaciones<br />internas a partir de eventos.</div>"]
+        style 152 fill:#ffffff,stroke:#444444,color:#444444
+        154["<div style='font-weight: bold'>LINK — Agente conversacional</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Harness propio: interpreta,<br />consulta y prepara acciones<br />con confirmación humana.</div>"]
+        style 154 fill:#ffffff,stroke:#444444,color:#444444
+        158["<div style='font-weight: bold'>Audit Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Registra y permite consultar<br />eventos auditables.</div>"]
+        style 158 fill:#ffffff,stroke:#444444,color:#444444
+        160["<div style='font-weight: bold'>RabbitMQ</div><div style='font-size: 70%; margin-top: 0px'>[Container: RabbitMQ]</div><div style='font-size: 80%; margin-top:10px'>Separa comandos durables y<br />eventos de dominio en dos<br />exchanges.</div>"]
+        style 160 fill:#ffffff,stroke:#444444,color:#444444
+        169["<div style='font-weight: bold'>Redis</div><div style='font-size: 70%; margin-top: 0px'>[Container: Redis]</div><div style='font-size: 80%; margin-top:10px'>Provisionado en Compose; la<br />búsqueda de TF1 consulta<br />PostGIS.</div>"]
+        style 169 fill:#ffffff,stroke:#444444,color:#444444
+        170["<div style='font-weight: bold'>Identity Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Usuarios, credenciales y<br />roles.</div>"]
+        style 170 fill:#ffffff,stroke:#444444,color:#444444
+        172["<div style='font-weight: bold'>Supply Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Espacios y revisiones de la<br />oferta.</div>"]
+        style 172 fill:#ffffff,stroke:#444444,color:#444444
+        174["<div style='font-weight: bold'>Discovery Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL / PostGIS]</div><div style='font-size: 80%; margin-top:10px'>Documentos y proyección<br />geoespacial de búsqueda.</div>"]
+        style 174 fill:#ffffff,stroke:#444444,color:#444444
+        176["<div style='font-weight: bold'>Reservation Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Reservas, operaciones y<br />restricciones de<br />concurrencia.</div>"]
+        style 176 fill:#ffffff,stroke:#444444,color:#444444
+        178["<div style='font-weight: bold'>Payment Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Pagos, intentos y<br />deduplicación de operaciones.</div>"]
+        style 178 fill:#ffffff,stroke:#444444,color:#444444
+        180["<div style='font-weight: bold'>Notification Database</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Bandeja y preferencias.</div>"]
+        style 180 fill:#ffffff,stroke:#444444,color:#444444
+        182["<div style='font-weight: bold'>Conversation Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Conversaciones, turnos,<br />memoria, confirmaciones y<br />outbox.</div>"]
+        style 182 fill:#ffffff,stroke:#444444,color:#444444
+        184["<div style='font-weight: bold'>Audit Log Store</div><div style='font-size: 70%; margin-top: 0px'>[Container: PostgreSQL]</div><div style='font-size: 80%; margin-top:10px'>Eventos de auditoría con<br />identificadores de<br />correlación.</div>"]
+        style 184 fill:#ffffff,stroke:#444444,color:#444444
+      end
+
     end
 
-    subgraph 93 ["Edge Network"]
-      style 93 fill:#ffffff,stroke:#9ea2a8,color:#0f172a
-
-      94["<div style='font-weight: bold'>Panel web de monitoreo</div><div style='font-size: 70%; margin-top: 0px'>[Container: React / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Permite a propietarios<br />monitorear espacios, reservas<br />e ingresos.</div>"]
-      style 94 fill:#0f766e,stroke:#0a524d,color:#ffffff
-      95["<div style='font-weight: bold'>API Gateway</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Punto de entrada; valida JWT,<br />limita tráfico y enruta<br />solicitudes.</div>"]
-      style 95 fill:#7c3aed,stroke:#5628a5,color:#ffffff
-    end
-
-    subgraph 98 ["Application Platform"]
-      style 98 fill:#ffffff,stroke:#9ea2a8,color:#0f172a
-
-      101["<div style='font-weight: bold'>Identity Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Registro, autenticación,<br />roles, perfiles y tokens<br />delegados.</div>"]
-      style 101 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      104["<div style='font-weight: bold'>Parking Discovery Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Búsqueda geoespacial,<br />filtros, detalle y<br />disponibilidad visible.</div>"]
-      style 104 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      107["<div style='font-weight: bold'>Parking Supply Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Publicación de espacios,<br />horarios, precios y estado de<br />la oferta.</div>"]
-      style 107 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      109["<div style='font-weight: bold'>Reservation Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Autoridad del ciclo de vida<br />de reservas y control de<br />concurrencia.</div>"]
-      style 109 fill:#dc2626,stroke:#9a1a1a,color:#ffffff
-      111["<div style='font-weight: bold'>Payment Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Pagos, idempotencia,<br />webhooks, reembolsos y<br />comprobantes.</div>"]
-      style 111 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      113["<div style='font-weight: bold'>Notification Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Notificaciones asíncronas por<br />push y correo.</div>"]
-      style 113 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      114["<div style='font-weight: bold'>Audit Service</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Trazabilidad inmutable de<br />operaciones críticas y<br />acciones del agente.</div>"]
-      style 114 fill:#2563eb,stroke:#1945a4,color:#ffffff
-      99["<div style='font-weight: bold'>Agente conversacional de reservas</div><div style='font-size: 70%; margin-top: 0px'>[Container: NestJS / TypeScript]</div><div style='font-size: 80%; margin-top:10px'>Comprende la intención,<br />consulta opciones y orquesta<br />reservas con confirmación<br />humana.</div>"]
-      style 99 fill:#9333ea,stroke:#6623a3,color:#ffffff
-    end
-
-    95-. "<div>Enruta /chat con identidad<br />delegada</div><div style='font-size: 70%'>[HTTPS]</div>" .->99
-    95-. "<div>Enruta autenticación y<br />perfiles</div><div style='font-size: 70%'>[HTTPS]</div>" .->101
-    99-. "<div>Valida actor y permisos<br />delegados</div><div style='font-size: 70%'>[HTTPS/mTLS]</div>" .->101
-    95-. "<div>Enruta búsquedas y detalle</div><div style='font-size: 70%'>[HTTPS]</div>" .->104
-    99-. "<div>Ejecuta herramientas de<br />búsqueda permitidas</div><div style='font-size: 70%'>[HTTPS/mTLS]</div>" .->104
-    95-. "<div>Enruta gestión de espacios</div><div style='font-size: 70%'>[HTTPS]</div>" .->107
-    95-. "<div>Enruta consultas y estado de<br />reserva</div><div style='font-size: 70%'>[HTTPS]</div>" .->109
-    95-. "<div>Enruta consultas de pago</div><div style='font-size: 70%'>[HTTPS]</div>" .->111
-    95-. "<div>Publica comandos visuales<br />autenticados</div><div style='font-size: 70%'>[AMQP]</div>" .->116
-    99-. "<div>Publica Hold, Confirm, Cancel<br />y Extend confirmados</div><div style='font-size: 70%'>[AMQP]</div>" .->116
-    116-. "<div>Entrega comandos durables<br />particionados por spaceId</div><div style='font-size: 70%'>[AMQP]</div>" .->109
-    99-. "<div>Publica AgentActionRequested<br />y AgentActionCompleted</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    104-. "<div>Consume cambios de oferta y<br />reserva</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    107-. "<div>Publica SpacePublished y<br />PriceChanged</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    109-. "<div>Publica ReservationHeld,<br />ReservationConfirmationRequested,<br />Confirmed, Cancelled y<br />Expired</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    111-. "<div>Consume<br />ReservationConfirmationRequested;<br />publica PaymentAuthorized o<br />Failed</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    113-. "<div>Consume eventos notificables</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    114-. "<div>Consume eventos auditables</div><div style='font-size: 70%'>[AMQP]</div>" .->120
-    99-. "<div>Guarda estado mínimo y<br />confirmaciones</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->129
-    101-. "<div>Lee y escribe identidad<br />propia</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->131
-    104-. "<div>Consulta proyección de<br />lectura</div><div style='font-size: 70%'>[Redis protocol/TLS]</div>" .->133
-    107-. "<div>Lee y escribe oferta propia</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->135
-    109-. "<div>Controla reservas y<br />retenciones</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->137
-    111-. "<div>Registra pagos e idempotencia</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->139
-    113-. "<div>Registra preferencias y<br />entregas</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->141
-    114-. "<div>Inserta eventos inmutables</div><div style='font-size: 70%'>[SQL/TLS]</div>" .->143
-    92-. "<div>Consume APIs y canal de chat</div><div style='font-size: 70%'>[HTTPS/WebSocket]</div>" .->95
-    94-. "<div>Consulta datos de monitoreo</div><div style='font-size: 70%'>[HTTPS]</div>" .->95
+    132-. "<div>Consume la API, incluido el<br />chat</div><div style='font-size: 70%'>[HTTPS / REST]</div>" .->138
+    137-. "<div>Inicia sesión y consulta el<br />panel</div><div style='font-size: 70%'>[HTTPS / REST]</div>" .->138
+    138-. "<div>Enruta autenticación y perfil</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->142
+    138-. "<div>Enruta gestión de espacios</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->144
+    138-. "<div>Enruta búsquedas</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->146
+    138-. "<div>Enruta comandos y consultas<br />de reservas</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->148
+    138-. "<div>Enruta consultas de pago</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->150
+    138-. "<div>Enruta consultas y<br />preferencias</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->152
+    138-. "<div>Enruta solicitudes de LINK</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->154
+    154-. "<div>Busca y verifica ofertas</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->146
+    154-. "<div>Consulta reservas y<br />resultados de comandos</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->148
+    138-. "<div>Enruta consultas de auditoría</div><div style='font-size: 70%'>[HTTP / JWT]</div>" .->158
+    142-. "<div>Publica eventos de cuenta</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    144-. "<div>Propone revisiones y consume<br />su resultado</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    146-. "<div>Consume revisiones aceptadas<br />y cambios de reservas</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    148-. "<div>Consume comandos y publica<br />eventos de reserva</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    150-. "<div>Consume solicitudes y publica<br />resultados financieros</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    152-. "<div>Consume eventos notificables</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    154-. "<div>Publica comandos confirmados<br />desde su outbox y eventos de<br />auditoría</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    158-. "<div>Consume eventos auditables</div><div style='font-size: 70%'>[AMQP]</div>" .->160
+    142-. "<div>Lee y escribe usuarios</div><div style='font-size: 70%'>[SQL]</div>" .->170
+    144-. "<div>Persiste oferta y revisiones</div><div style='font-size: 70%'>[SQL]</div>" .->172
+    146-. "<div>Lee y escribe la proyección</div><div style='font-size: 70%'>[SQL / PostGIS]</div>" .->174
+    148-. "<div>Persiste reservas y<br />operaciones</div><div style='font-size: 70%'>[SQL]</div>" .->176
+    150-. "<div>Persiste intentos y<br />devoluciones</div><div style='font-size: 70%'>[SQL]</div>" .->178
+    152-. "<div>Persiste bandeja y<br />preferencias</div><div style='font-size: 70%'>[SQL]</div>" .->180
+    154-. "<div>Persiste turnos, propuestas y<br />confirmaciones</div><div style='font-size: 70%'>[SQL]</div>" .->182
+    158-. "<div>Inserta y consulta trazas</div><div style='font-size: 70%'>[SQL]</div>" .->184
+    136-. "<div>Sirve<br />parklink.centinella.tech</div><div style='font-size: 70%'>[HTTP :8080]</div>" .->137
+    136-. "<div>Enruta la API pública</div><div style='font-size: 70%'>[HTTP :3000]</div>" .->138
 
   end

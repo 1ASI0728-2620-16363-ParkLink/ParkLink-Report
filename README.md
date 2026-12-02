@@ -2085,7 +2085,7 @@ No se utiliza **Shared Kernel** porque compartir entidades o esquemas debilitar�
 
 ## 4.3. Software Architecture
 
-La arquitectura propuesta implementa los límites DDD mediante microservicios independientes. API Gateway concentra la entrada pública; cada servicio posee su persistencia; las consultas inmediatas usan HTTPS/mTLS; los comandos de reserva pasan por un broker durable; y los cambios confirmados se publican como eventos. Las cuatro vistas siguientes responden a preguntas diferentes y NO deben confundirse entre sí.
+La arquitectura implementada para TF1 conserva los límites DDD en ocho microservicios. El API Gateway concentra la entrada pública por HTTPS y enruta solicitudes HTTP dentro de la red privada. Cada servicio posee su persistencia; los comandos de reserva y los eventos de dominio usan intercambios separados de RabbitMQ.
 
 ### 4.3.1. Software Architecture System Landscape Diagram
 
@@ -2093,16 +2093,13 @@ La arquitectura propuesta implementa los límites DDD mediante microservicios in
 
 **Fuente:** [Structurizr DSL](docs/architecture/workspace.dsl) · [Exportación Mermaid](docs/architecture/structurizr-export/structurizr-ParkLinkSystemLandscape.mmd)
 
-El System Landscape ubica a ParkLink dentro de su ecosistema. La solución depende de mapas para geocodificación, una pasarela para dinero, proveedores de notificación, Object Storage para fotografías y un proveedor LLM para interpretación. Ninguno de estos sistemas externos es autoridad sobre reservas.
+El System Landscape ubica a ParkLink junto a las dependencias externas del incremento desplegado. Las reservas y sus reglas siguen bajo control de la plataforma.
 
 | Sistema | Rol en el paisaje | Límite relevante |
 |---|---|---|
 | ParkLink | Solución central de búsqueda, publicación, reserva y pago. | Conserva reglas y datos del negocio. |
-| Proveedor de mapas | Geocodificación, distancia y representación cartográfica. | No conoce reservas ni usuarios completos. |
-| Pasarela de pagos | Autoriza cobros y reembolsos. | Se integra mediante ACL e idempotencia. |
-| Proveedor LLM | Interpreta lenguaje natural. | No ejecuta herramientas ni posee credenciales. |
-| Proveedores de notificación | Entregan push y correo. | No deciden estados del negocio. |
-| Object Storage | Conserva fotografías privadas. | Acceso mediante referencias y URLs firmadas. |
+| OpenStreetMap | Sirve los mosaicos que muestra la app. | La búsqueda y la disponibilidad se consultan en ParkLink. |
+| NVIDIA NIM | Nemotron devuelve una intención estructurada para LINK. | El modelo no ejecuta herramientas ni accede a los servicios de negocio. |
 
 ### 4.3.2. Software Architecture Context Level Diagram
 
@@ -2110,7 +2107,7 @@ El System Landscape ubica a ParkLink dentro de su ecosistema. La solución depen
 
 **Fuente:** [Structurizr DSL](docs/architecture/workspace.dsl) · [Exportación Mermaid](docs/architecture/structurizr-export/structurizr-ParkLinkSystemContext.mmd)
 
-ParkLink aparece como sistema central. Conductores buscan y reservan mediante la app o el chat; propietarios publican y administran oferta desde la aplicación móvil y utilizan el panel web únicamente para monitorear espacios, reservas e ingresos; soporte consulta trazas restringidas. Las relaciones con sistemas externos indican propósito y protocolo, permitiendo reconocer de inmediato qué cruza la frontera del sistema.
+ParkLink aparece como sistema central. Los conductores buscan y reservan mediante la app, con o sin LINK. Los propietarios gestionan la oferta desde el móvil y usan el panel web para monitorear espacios, reservas e ingresos.
 
 ### 4.3.3. Software Architecture Container Level Diagram
 
@@ -2118,24 +2115,24 @@ ParkLink aparece como sistema central. Conductores buscan y reservan mediante la
 
 **Fuente:** [Structurizr DSL](docs/architecture/workspace.dsl) · [Exportación Mermaid](docs/architecture/structurizr-export/structurizr-ParkLinkMicroservices.mmd)
 
-El Container Diagram muestra las unidades desplegables, su tecnología y comunicación. El broker de comandos y el Event Bus pueden compartir un clúster RabbitMQ, pero mantienen exchanges, colas, políticas y semánticas distintas.
+El Container Diagram muestra las unidades desplegables y sus comunicaciones. Una instancia RabbitMQ mantiene separados los exchanges de comandos y eventos de dominio.
 
 | Container | Responsabilidad | Tecnología | Comunicación principal |
 |---|---|---|---|
-| Aplicación móvil | Experiencia de conductores y propietarios, incluido chat. | Flutter | HTTPS/WebSocket hacia API Gateway. |
+| Landing Page | Presentación del producto. | Web / Vercel | HTTPS. |
+| Aplicación móvil | Experiencia de conductores y propietarios, incluido chat. | Flutter | HTTPS/REST hacia API Gateway y HTTPS para los mosaicos. |
 | Panel web de monitoreo | Vista exclusiva para que propietarios monitoreen espacios, reservas e ingresos; no administra la operación. | React / TypeScript | HTTPS hacia endpoints de consulta del API Gateway; sin comandos de gestión. |
-| API Gateway | JWT, autorización de entrada, rate limit y routing. | NestJS / TypeScript | HTTPS público y HTTPS/mTLS interno. |
-| Agente conversacional | Interpreta intención y orquesta herramientas con confirmación. | NestJS / TypeScript | HTTPS al LLM/Discovery y AMQP al broker/Event Bus. |
-| Identity Service | Usuarios, roles, perfiles y tokens. | NestJS / TypeScript | HTTPS/mTLS y PostgreSQL. |
-| Parking Discovery Service | Búsqueda, filtros y disponibilidad visible. | NestJS / TypeScript | HTTPS, Redis, Maps y eventos. |
-| Parking Supply Service | Espacios, horarios, precios y publicación. | NestJS / TypeScript | HTTPS, PostgreSQL, S3 y eventos. |
+| API Gateway | JWT, autorización, límite de solicitudes, enrutamiento y resumen para propietarios. | NestJS / TypeScript | HTTPS público y HTTP interno. |
+| LINK | Harness propio que valida intenciones, consulta y prepara acciones con confirmación. | NestJS / TypeScript | NVIDIA NIM por HTTPS, consultas HTTP internas, PostgreSQL y AMQP. |
+| Identity Service | Usuarios, roles, perfiles y tokens. | NestJS / TypeScript | HTTP interno, PostgreSQL y eventos. |
+| Parking Discovery Service | Búsqueda geoespacial, filtros y disponibilidad informativa. | NestJS / TypeScript | HTTP interno, PostGIS y eventos. |
+| Parking Supply Service | Espacios, horarios, precios y publicación. | NestJS / TypeScript | HTTP interno, PostgreSQL y eventos. |
 | Reservation Service | Retenciones, reservas, estados y concurrencia. | NestJS / TypeScript | Consume AMQP, usa PostgreSQL y publica eventos. |
-| Payment Service | Autorización, cobro, webhook y reembolso. | NestJS / TypeScript | AMQP, HTTPS/Webhooks y PostgreSQL. |
-| Notification Service | Preferencias y entrega de mensajes. | NestJS / TypeScript | Consume AMQP y llama proveedores externos. |
+| Payment Service | Pago y reembolso en modo de prueba para TF1. | NestJS / TypeScript | HTTP interno, AMQP y PostgreSQL. |
+| Notification Service | Bandeja interna y preferencias. | NestJS / TypeScript | HTTP interno, AMQP y PostgreSQL. |
 | Audit Service | Trazabilidad append-only. | NestJS / TypeScript | Consume AMQP y consulta PostgreSQL restringido. |
-| Reservation Command Broker | Entrega durable y backpressure de comandos. | RabbitMQ Quorum Queues | AMQP particionado lógicamente por `spaceId`. |
-| Event Bus | Propaga hechos del dominio. | RabbitMQ | AMQP con retry y DLQ. |
-| Almacenes privados | Datos propios por servicio y proyección Discovery. | PostgreSQL / Redis | SQL/TLS o Redis/TLS solo desde el propietario. |
+| Mensajería | Comandos durables y propagación de eventos de dominio. | RabbitMQ | AMQP, reintentos y colas de mensajes fallidos. |
+| Almacenes privados | Ocho bases propias, incluida PostGIS para Discovery. Redis está provisionado en Compose. | PostgreSQL / PostGIS / Redis | Red privada; la búsqueda de TF1 consulta PostGIS. |
 
 ### 4.3.4. Software Architecture Deployment Diagram
 
@@ -2143,22 +2140,21 @@ El Container Diagram muestra las unidades desplegables, su tecnología y comunic
 
 **Fuente:** [Structurizr DSL](docs/architecture/workspace.dsl) · [Exportación Mermaid](docs/architecture/structurizr-export/structurizr-ParkLinkProductionDeployment.mmd)
 
-El Deployment Diagram representa el ambiente de producción. Las aplicaciones cliente alcanzan únicamente Edge Network mediante HTTPS. El Edge aplica CDN/WAF y enruta al API Gateway. Los microservicios stateless se ejecutan en una plataforma administrada, RabbitMQ opera como clúster separado y los almacenes administrados permanecen fuera de la red pública.
+El Deployment Diagram representa el entorno de demostración de TF1. Traefik, el proxy de Coolify, sirve el panel y enruta la API pública por HTTPS. Docker Compose ejecuta los servicios de ParkLink en el VPS KVM 8; sus dependencias internas no publican puertos.
 
 | Nodo de despliegue | Componentes/containers | Tecnología | Comunicación y protección |
 |---|---|---|---|
-| Mobile Devices | Aplicación móvil | iOS / Android | HTTPS/WebSocket con validación TLS. |
-| Edge Network | Panel web React y API Gateway NestJS | React / TypeScript, NestJS / TypeScript, CDN / WAF | Única entrada pública; rate limiting y terminación TLS. |
-| Application Platform | Agent, Identity, Discovery, Supply, Reservation, Payment, Notification y Audit | NestJS / TypeScript sobre Managed Kubernetes | Tráfico interno HTTPS/mTLS, health checks y escalamiento horizontal. |
-| Messaging Cluster | Reservation Command Broker y Event Bus | RabbitMQ Cluster | AMQP/TLS, quorum queues, retry, DLQ y canales separados. |
-| Managed Data Platform | Bases PostgreSQL, Conversation Store y Discovery Index | PostgreSQL / Redis | Subred privada, credenciales por servicio, backups y cifrado. |
-| External Providers | Maps, Payment, LLM, Notification y Object Storage | Servicios administrados | Egress HTTPS controlado, timeouts, Circuit Breaker y ACL. |
+| Dispositivos móviles | Aplicación Flutter | iOS / Android | HTTPS hacia la API; instalación verificada en iPhone. |
+| Vercel | Landing Page | Hosting web | HTTPS. |
+| Hostinger KVM 8 — entrada pública | Panel web y API Gateway | Traefik / Coolify | TLS en el proxy; el panel utiliza `parklink.centinella.tech`. |
+| Hostinger KVM 8 — red privada | Ocho microservicios, RabbitMQ y almacenes | Docker Compose / NestJS / PostgreSQL / Redis | HTTP, AMQP y SQL dentro de la red del despliegue. |
+| Servicios externos | OpenStreetMap y NVIDIA NIM | Servicios web | HTTPS desde la app y desde el adaptador de LINK, respectivamente. |
 
-La topología permite escalar búsquedas, reservas y conversación por separado. Una caída del LLM degrada únicamente el canal conversacional; una falla de notificación no revierte una reserva; y ningún almacén acepta tráfico directo desde clientes.
+Si NVIDIA NIM no responde, sigue disponible la búsqueda visual. Las reservas y pagos de prueba conservan sus propias reglas sin depender del modelo.
 
 ## 4.4. Architecture-as-Code and Evidence Traceability
 
-Los diagramas C4 se modelan en un workspace Structurizr único. Las vistas DDD se mantienen como fuentes Mermaid y todos los SVG se versionan con fondo blanco para conservar legibilidad en visores claros y oscuros.
+Los C4 comparten un modelo Structurizr y se exportan a SVG con su renderizador y estilos predeterminados. Las vistas de diseño DDD se mantienen como fuentes Mermaid.
 
 | Evidencia | Fuente versionada | Imagen renderizada |
 |---|---|---|
@@ -2179,7 +2175,7 @@ Este capítulo desarrolla el diseño táctico de los **ocho Bounded Contexts def
 
 **Base de referencia y alcance del diseño.** Se inspeccionó `../referenceCode/ParkLink-Backend`, revisión [`46c74eec73accf962b51729058b69f7eef6edf55`](https://github.com/1ASI0657-2610-17949-ParkLink/ParkLink-Backend/tree/46c74eec73accf962b51729058b69f7eef6edf55). Los enlaces de referencia de este capítulo utilizan esa revisión y el prefijo `apps/backend/src/modules/`; el esquema de datos de referencia es [`apps/backend/prisma/schema.prisma`](https://github.com/1ASI0657-2610-17949-ParkLink/ParkLink-Backend/blob/46c74eec73accf962b51729058b69f7eef6edf55/apps/backend/prisma/schema.prisma). Este backend pertenece a otro repositorio de la organización de referencia: se utiliza como insumo, no como evidencia de implementación de este informe.
 
-Aunque el README de referencia describe servicios separados, su `nest-cli.json` y `apps/backend/src/app.module.ts` registran una aplicación backend que importa los módulos de negocio. Las clases `UserRecord`, `ParkingSpaceRecord`, `ReservationRecord`, `PaymentRecord`, `NotificationRecord` y `AuditEventRecord` son **interfaces de datos**, no aggregates implementados. Por ello, las clases de dominio, repositorios, handlers, consumidores, esquemas separados y mecanismos de integración descritos a continuación constituyen el **diseño objetivo propuesto**, salvo donde se identifique explícitamente una clase existente. No se afirma que la saga, el agente, los webhooks reales o los despliegues independientes ya estén implementados.
+Aunque el README de referencia describe servicios separados, su `nest-cli.json` y `apps/backend/src/app.module.ts` registran una aplicación que importa los módulos de negocio. Las clases `UserRecord`, `ParkingSpaceRecord`, `ReservationRecord`, `PaymentRecord`, `NotificationRecord` y `AuditEventRecord` son interfaces de datos. Los diccionarios, las capas y los UML/ER que se derivan de esa referencia describen el diseño objetivo; el C4 de cada servicio muestra la implementación de TF1.
 
 | Sección | Bounded Context de Capítulo IV | Unidad de despliegue objetivo | Insumo del código de referencia |
 |---|---|---|---|
@@ -2200,7 +2196,7 @@ La dependencia de código sigue `Interface → Application → Domain`; Infrastr
 
 **Integración confiable.** Los mensajes incluyen `messageId`, `schemaVersion`, `aggregateId`, `aggregateVersion`, `correlationId`, `causationId` y `occurredAt`. Cada productor relacional persiste cambios y Outbox en una transacción local; un relay publica después del commit. Cada consumidor aplica Inbox y efecto local atómicamente, confirma al broker después del commit y utiliza reintentos acotados y DLQ. No se promete entrega exactly-once: la idempotencia evita repetir efectos ante entrega at-least-once. Las tablas técnicas se explican por contexto aunque no todas se repiten visualmente en los diagramas compactos.
 
-Las ocho vistas C4 se generan con el **renderizador nativo de Structurizr**, no mediante conversión a Mermaid. Su [workspace DSL](docs/architecture/chapter-5/workspace.dsl), las fuentes UML/ER Mermaid y las [instrucciones de reproducción](docs/architecture/chapter-5/RENDERING.md) se versionan junto a los SVG. Cada vista delimita un servicio y muestra responsabilidad, tecnología e interacción; colores: azul para Interface, violeta para Application, verde para Domain y ocre para Infrastructure.
+Las ocho vistas C4 muestran los componentes implementados para TF1; los diccionarios y diagramas UML/ER de este capítulo conservan el diseño objetivo. El [workspace DSL](docs/architecture/chapter-5/workspace.dsl) reutiliza el modelo del Capítulo IV y se exporta con el renderizador nativo de Structurizr y sus estilos predeterminados. Las [instrucciones de reproducción](docs/architecture/chapter-5/RENDERING.md) se versionan junto a los SVG.
 
 ## 5.1. Bounded Context: User & Identity
 
@@ -2277,7 +2273,7 @@ La vista abre **Identity Service**, no todo el backend, para ubicar los puntos d
 
 **Fuente:** [Structurizr DSL, vista IdentityComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/IdentityComponents-key.svg).
 
-Los controllers llaman a los casos de uso; estos consultan Domain y los puertos implementados por repositorios y adaptadores criptográficos. Solo los repositorios y el relay acceden a Identity Database. La salida al Event Bus transporta hechos de identidad; no convierte al broker en responsable de autenticación.
+`AccountsController` delega en `Accounts`, que consulta la base propia, verifica credenciales con `scrypt` y emite el JWT con el alcance correspondiente. El alta queda registrada junto con su evento en el outbox.
 
 ### 5.1.7. Code Level Diagrams
 
@@ -2380,7 +2376,7 @@ La vista C4 detalla los componentes del servicio desplegable de oferta.
 
 **Fuente:** [Structurizr DSL, vista SupplyComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/SupplyComponents-key.svg).
 
-El controller despacha handlers que aplican el modelo `ParkingSpace` y utilizan adaptadores de mapas y fotografías. El repositorio escribe la base privada y el relay distribuye revisiones confirmadas. No aparece acceso a Reservation Database: la colaboración entre contextos se realiza por contratos versionados.
+`SupplyController` delega las publicaciones y ediciones en `Supply`. El servicio verifica la propiedad y las ventanas, escribe en su base y tramita la revisión por mensajería sin acceder a la base de Reservation.
 
 ### 5.2.7. Code Level Diagrams
 
@@ -2480,7 +2476,7 @@ La vista abre el servicio de lectura y muestra la entrada HTTP y las entradas as
 
 **Fuente:** [Structurizr DSL, vista DiscoveryComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/DiscoveryComponents-key.svg).
 
-Los handlers convergen en el índice Redis privado. El modelo expresa criterios y disponibilidad visible; mapas aporta información auxiliar. No hay flecha de escritura hacia Reservation Database ni retorno de confirmación de reserva: escalar Discovery no aumenta la autoridad sobre intervalos.
+`Discovery` recibe revisiones aceptadas y cambios de reservas por RabbitMQ. Proyecta esos datos en PostGIS y consulta esa proyección para ordenar y filtrar resultados. Reservation conserva la autoridad sobre los intervalos.
 
 ### 5.3.7. Code Level Diagrams
 
@@ -2587,7 +2583,7 @@ La vista C4 abre la única unidad desplegable autorizada para decidir estados de
 
 **Fuente:** [Structurizr DSL, vista ReservationComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/ReservationComponents-key.svg).
 
-Command Broker y Event Bus entregan entradas al consumidor, sin ejecutar locks. Los handlers y la saga usan el dominio; el adaptador transaccional persiste en Reservation Database. El scheduler provoca expiración y el relay publica hechos ya confirmados. Payment no aparece como escritor de esta base: colabora mediante eventos.
+El controlador y los consumidores de RabbitMQ delegan en `Reservations`. El servicio aplica las reglas de `reservation.ts` y persiste los cambios en su propia base. Los resultados de Payment llegan como eventos.
 
 ### 5.4.7. Code Level Diagrams
 
@@ -2691,7 +2687,7 @@ La vista C4 delimita Payment Service y sus límites financieros.
 
 **Fuente:** [Structurizr DSL, vista PaymentComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/PaymentComponents-key.svg).
 
-El consumer/controller entrega operaciones a los handlers; el dominio controla montos y transiciones, y la ACL llama a la pasarela. El repositorio conserva la operación en su base privada y el relay publica resultados. La flecha de webhook entra por la interfaz, no directamente por el repositorio. No se muestra escritura en Reservation Database.
+`Payments` procesa las solicitudes de RabbitMQ, utiliza `SandboxGateway` para el pago y la devolución de prueba y guarda el resultado en su propia base. Reservation recibe ese resultado por mensajería.
 
 ### 5.5.7. Code Level Diagrams
 
@@ -2792,7 +2788,7 @@ La vista C4 muestra el servicio desplegable que puede fallar o escalar sin alter
 
 **Fuente:** [Structurizr DSL, vista NotificationComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/NotificationComponents-key.svg).
 
-Eventos y solicitudes de usuario ingresan a la interfaz; los handlers aplican preferencias/políticas y almacenan jobs privados. Los adaptadores entregan a proveedores externos, y el relay comunica resultados. No existe llamada de retorno para revertir Reservation ante un fallo de correo.
+El consumidor entrega los eventos a `notify`, que registra mensajes en la bandeja interna. `NotificationsController` permite consultarlos, marcar su lectura y modificar preferencias sin intervenir en las reservas.
 
 ### 5.6.7. Code Level Diagrams
 
@@ -2895,7 +2891,7 @@ La vista C4 delimita el agente como servicio separado y evidencia sus barreras d
 
 **Fuente:** [Structurizr DSL, vista AgentComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/AgentComponents-key.svg).
 
-El orquestador interpreta por una ACL, valida políticas y consulta únicamente clientes allowlisted. El repositorio posee Conversation Store; el relay entrega comandos al broker. El proveedor LLM no se conecta a ningún almacén ni a Payment Provider. La confirmación está modelada como política de Domain, no como decisión probabilística del modelo.
+`CopilotController` recibe las solicitudes de LINK. `Copilot` coordina el turno y delega la inferencia en `NvidiaIntentProvider`, que pide una respuesta JSON a Nemotron y la valida con `IntentSchema`. El servicio consulta Discovery y Reservation con la identidad del usuario, calcula la propuesta y guarda una aprobación de un solo uso. Al confirmar, registra el consumo y el comando en la misma transacción; el relay lo publica a RabbitMQ. El modelo no tiene acceso a la base de datos ni puede ordenar pagos por su cuenta.
 
 ### 5.7.7. Code Level Diagrams
 
@@ -2992,7 +2988,7 @@ La vista C4 muestra el servicio de evidencia como consumidor independiente.
 
 **Fuente:** [Structurizr DSL, vista AuditComponents](docs/architecture/chapter-5/workspace.dsl) · [Leyenda C4](assets/chapter-5/AuditComponents-key.svg).
 
-Eventos críticos ingresan al consumer y consultas autorizadas al controller. Los handlers aplican minimización y usan el repositorio append-only. Solo Audit accede a Audit Log Store; no hay salida que ordene cambios en reservas/pagos. Escalar o restaurar este servicio no cambia el dueño de las reglas de negocio.
+`audit` consume y deduplica eventos; `AuditController` permite al rol de soporte consultar sus trazas por identificador de correlación. El servicio no emite comandos de reserva o pago.
 
 ### 5.8.7. Code Level Diagrams
 
@@ -3018,7 +3014,7 @@ El esquema propuesto utiliza una tabla operacional de evidencia en Audit Log Sto
 
 `audit_events.id` es PK y `source_event_id` es único para deduplicar. Productor, acción, tipo de entidad, correlación y versión de esquema son obligatorios; actor y entidad pueden ser nulos para eventos de sistema. `actor_id` y `entity_id` son referencias externas **sin FK**: la evidencia debe persistir incluso si la entidad original se archiva. Índices `(correlation_id, occurred_at)`, `(actor_id, recorded_at)` y `(action, entity_type, recorded_at)` permiten trazas paginadas. La tabla no requiere relaciones inventadas para satisfacer un ER: su independencia es una decisión explícita. La unicidad del evento y el append son una sola transacción, por lo que no necesita un Inbox separado para ese mismo efecto.
 
-El resultado del capítulo es un diseño táctico verificable para ocho servicios desplegables de forma independiente. Los componentes y clases mantienen la autoridad de Reservation, la separación entre oferta y búsqueda, la soberanía financiera de Payment y la barrera de confirmación del agente. Los diagramas describen el objetivo de implementación y sus restricciones; no sustituyen pruebas de concurrencia, seguridad, contratos o despliegue que deberán ejecutarse al implementar el backend.
+El diseño táctico conserva la autoridad de Reservation, la separación entre oferta y búsqueda, los límites de Payment y la confirmación del agente. Los C4 muestran los componentes de TF1; los UML y ER documentan las clases y restricciones del diseño objetivo.
 
 ---
 
@@ -3061,7 +3057,7 @@ Las Style Guidelines definen un lenguaje visual común entre Landing Page y apli
 | <img src="assets/chapter-6/figma/brand-symbol-primary.png" alt="Símbolo de ParkLink en turquesa sobre fondo oscuro" width="220" /> | <img src="assets/chapter-6/figma/brand-symbol-variant.png" alt="Variante negra del símbolo de ParkLink sobre fondo turquesa" width="220" /> |
 | [Figma, nodo 1:3 — Logo](https://www.figma.com/design/V1g8K28w9cpOi5NTJuu468/Parklink?node-id=1-3) | [Figma, nodo 1:4 — Logo 2](https://www.figma.com/design/V1g8K28w9cpOi5NTJuu468/Parklink?node-id=1-4) |
 
-Estas variantes documentan recursos realmente presentes en Figma. No equivalen a un tablero visual completo de tokens, tipografía y componentes; ese artefacto conserva su espacio pendiente al final de 6.1.1.
+Estas variantes documentan los recursos de marca de Figma y complementan el specimen visual al final de 6.1.1.
 
 El estilo será **moderno, tecnológico, minimalista, consistente, de alto contraste y profesional**. Se priorizan superficies simples, lectura inmediata, alineación y espacio en blanco/negativo sobre ornamentos. Las tarjetas agrupan contenido real; no se agregan paneles vacíos para completar composiciones. Fotografías de espacios, cuando se incorporen a la aplicación, deben provenir del propietario y mostrar las condiciones reales de acceso; una ilustración promocional no se presenta como fotografía de un estacionamiento publicado.
 
@@ -4124,7 +4120,7 @@ En esta sección se presentan los prototipos interactivos de interfaz de usuario
 
 # Capítulo VII: Product Implementation, Validation & Deployment
 
-En este capítulo se documenta y evidencia el proceso de ingeniería aplicado para implementar, probar, documentar, desplegar y validar con usuarios reales la primera versión funcional de la solución **ParkLink**, integrando la **Landing Page**, la **Web Application**, la **Mobile Application**, los **8 Bounded Contexts** del backend (`User & Identity`, `Parking Supply`, `Parking Discovery`, `Reservation Management`, `Payment`, `Notification`, `Conversational Reservation Agent` y `Audit`) y los **2 Agentes Conversacionales Copilot** especializados por segmento (**Agente Copilot de Conductor** para Humberto y **Agente Copilot de Propietario** para Jarol).
+Este capítulo documenta la implementación, las pruebas, el despliegue y la validación de **ParkLink**: la Landing Page, el panel web de propietarios, la aplicación móvil, los ocho Bounded Contexts del backend y el asistente conversacional LINK para conductores. La validación de prototipos también recoge el recorrido de asistencia propuesto para propietarios.
 
 ---
 
@@ -4146,7 +4142,7 @@ En la siguiente tabla se especifican los productos de software, su categoría de
 | **Software Architecture & Modeling** | **Structurizr DSL, Graphviz & Mermaid** | Modelado Architecture-as-Code de las vistas C4 (`docs/architecture/workspace.dsl`), diagramas UML de dominio y esquemas ER/datos. | <https://structurizr.com/> / <https://graphviz.org/> / <https://mermaid.js.org/> |
 | **Software Development (IDE)** | **Visual Studio Code / WebStorm / Android Studio** | Entornos de desarrollo integrados para la codificación en TypeScript (NestJS / React) y Dart (Flutter), con soporte de depuración y análisis estático. | <https://code.visualstudio.com/download> / <https://developer.android.com/studio> |
 | **Software Development (Backend & Gateway)** | **Node.js (v22 LTS), TypeScript 5.8, NestJS 11 & Zod** | Desarrollo del API Gateway (`gateway`), los 8 microservicios independientes (`services/*`) y los paquetes de contratos y runtime (`@parklink/contracts`, `@parklink/runtime`). | <https://nodejs.org/en/download> / <https://nestjs.com/> / <https://zod.dev/> |
-| **Software Development (Agente Conversacional IA)** | **OpenCode 1.19.5 Runtime & `@opencode-ai/sdk/v2`** | Ejecución aislada en contenedor sin privilegios (`opencode-runtime`) para interpretación estructurada de intenciones en `conversational-agent-service` con barrera de confirmación humana. | <https://opencode.ai/> / <https://www.npmjs.com/package/@opencode-ai/sdk> |
+| **Software Development (Agente Conversacional IA)** | **Harness propio de LINK y API NVIDIA NIM (Nemotron)** | `conversational-agent-service` solicita una intención estructurada, valida el JSON y prepara propuestas que requieren confirmación humana. | <https://build.nvidia.com/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning> |
 | **Software Development (Persistencia & Mensajería)** | **PostgreSQL 16 + PostGIS (`pg`), RabbitMQ 3.13 (`amqplib`) & Redis 7** | Bases de datos PostgreSQL independientes por servicio con migraciones SQL verificadas por checksum, índices espaciales PostGIS, bloqueos `pg_advisory_xact_lock` + GiST exclusion y mensajería AMQP (`parklink.commands` y `parklink.events`). | <https://www.postgresql.org/download/> / <https://postgis.net/> / <https://www.rabbitmq.com/> / <https://redis.io/> |
 | **Software Development (Web & Landing Page)** | **React 19, TypeScript & Vite** | Construcción de la Landing Page pública responsiva (`parklink-tp1-landing`) y del panel web de monitoreo de solo lectura para propietarios (`apps/owner-dashboard` / `parklink-web`). | <https://react.dev/> / <https://vitejs.dev/> |
 | **Software Development (Mobile Application)** | **Flutter SDK 3.44.1 & Dart 3.12.1** | Desarrollo cross-platform de la aplicación móvil (`parklink-mobile`) con `flutter_map`, `geolocator`, `flutter_secure_storage`, flujos de Conductor/Propietario y asistente Copilot integrado. | <https://docs.flutter.dev/get-started/install> |
@@ -4177,7 +4173,7 @@ El control de versiones y el seguimiento de modificaciones de todos los producto
 | **Bounded Context 4: Reservation Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-reservation> | Autoridad transaccional de reservas (`hold`, `confirm`, `cancel`), ingesta duradera con `operations` outbox (`202 Accepted`), bloqueo `pg_advisory_xact_lock`, restricción GiST anti-solapamiento y expiración de holds. |
 | **Bounded Context 5: Payment Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-payment> | Procesamiento asíncrono de cobros y reembolsos en céntimos PEN, adaptador determinístico `SandboxGateway` y verificación criptográfica HMAC-SHA256 de webhooks de Mercado Pago. |
 | **Bounded Context 6: Notification Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-notification> | Consumidor de eventos de dominio en RabbitMQ para alertas internas in-app y administración de preferencias de notificación del usuario. |
-| **Bounded Context 7: Conversational Agent Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-conversational-agent> | Orquestador de **ParkLink Copilot** integrado con el contenedor aislado `opencode-runtime`, validación de esquemas de intención y tokens de confirmación humana de un solo uso con TTL de 5 minutos. |
+| **Bounded Context 7: Conversational Agent Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-conversational-agent> | Orquestador conversacional de ParkLink. En TF1, LINK usa un adaptador propio para NVIDIA NIM, valida la intención y exige aprobaciones de un solo uso con vigencia de cinco minutos. |
 | **Bounded Context 8: Audit Service** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-microservice-audit> | Registro inmutable *append-only* (`audit_events` con revocación de `UPDATE`/`DELETE`) de operaciones correlacionadas para trazabilidad forense. |
 | **Shared Wire Contracts Package** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-shared-contracts> | Paquete `@parklink/contracts` con esquemas estrictos Zod (`SpaceSchema`, `HoldSchema`, `RegistrationSchema`, `MessageSchema`) compartidos entre servicios sin acoplar entidades de base de datos. |
 | **Shared Service Runtime Package** | <https://github.com/1ASI0728-2620-16363-ParkLink/parklink-runtime> | Paquete `@parklink/runtime` con utilidades de arranque NestJS, middlewares JWT/RBAC, pool PostgreSQL con migraciones bloqueadas por checksum, topología RabbitMQ y exposición de `/health`, `/ready`, `/metrics` y `/docs`. |
@@ -4214,13 +4210,13 @@ Todos los commits siguen la especificación **Conventional Commits v1.0.0** con 
 Para preservar la legibilidad, mantenibilidad y consistencia entre todos los repositorios, el equipo establece que **toda la nomenclatura de código fuente (clases, métodos, variables, tablas, endpoints y esquemas) se escribe en idioma inglés**, aplicando las siguientes guías de estilo oficiales:
 
 1. **TypeScript / NestJS (Backend & Gateway) y React (Owner Dashboard & Landing Page) — *Google TypeScript Style Guide*:**
-   - **Clases, Controladores, Servicios y Componentes React:** `PascalCase` (ej. `GatewayController`, `ReservationsController`, `Reservations`, `CopilotController`, `OpenCodeIntentProvider`, `SandboxGateway`, `Accounts`).
+   - **Clases, Controladores, Servicios y Componentes React:** `PascalCase` (ej. `GatewayController`, `ReservationsController`, `Reservations`, `CopilotController`, `NvidiaIntentProvider`, `SandboxGateway`, `Accounts`).
    - **Funciones de Dominio, Variables, Propiedades e Instancias:** `camelCase` (ej. `assertInterval`, `validWindows`, `refundAmount`, `canConfirm`, `hashPassword`, `verifyMercadoPago`, `hourlyRate`).
    - **Esquemas de Contrato (Zod) y Constantes de Estado:** `PascalCase` para esquemas exportados (`SpaceSchema`, `HoldSchema`, `RegistrationSchema`, `IntentSchema`, `ChatInputSchema`) y `CONSTANT_CASE` para estados transaccionales (`PENDING_PAYMENT`, `CONFIRMED`, `CANCELLED`, `EXPIRED`, `APPROVED`, `REFUNDED`).
    - **Estructura Uniforme por Microservicio (`services/<name>/src/`):**
      - `domain/`: Funciones y políticas puras de negocio libres de frameworks (`reservation.ts`, `schedule.ts`, `password.ts`, `intent.ts`, `personality.ts`).
      - `application/`: Casos de uso, orquestación de transacciones y manejo de eventos/comandos (`reservations.ts`, `supply.ts`, `discovery.ts`, `payments.ts`, `copilot.ts`, `accounts.ts`).
-     - `infrastructure/`: Adaptadores externos (`opencode.ts`, `providers.ts`).
+     - `infrastructure/`: Adaptadores externos (`nvidia.ts`, `providers.ts`).
      - `interface/`: Controladores HTTP NestJS (`controller.ts`) y punto de entrada (`main.ts`).
    - **Verificación Automática:** `ESLint 9` con `typescript-eslint` (`eslint.config.mjs`) y compilación estricta con `TypeScript ~5.8.3` (`npm run lint` y `npm run typecheck`).
 
@@ -4238,7 +4234,7 @@ Para preservar la legibilidad, mantenibilidad y consistencia entre todos los rep
 
 ### 7.1.4. Software Deployment Configuration
 
-El flujo de construcción y despliegue de ParkLink contempla la ejecución local reproducible mediante **Docker Compose**, el empaquetado de imágenes inmutables por servicio y las plantillas declarativas de **Kubernetes / Helm**, siguiendo la topología definida en el **C4 Deployment Diagram**:
+El despliegue de TF1 usa **Docker Compose** en el VPS de Hostinger, tal como se muestra en el **C4 Deployment Diagram**. El repositorio conserva plantillas de Kubernetes/Helm como alternativa de empaquetado.
 
 ![ParkLink Deployment Diagram](assets/architecture-v2/deployment.svg)
 
@@ -4248,7 +4244,7 @@ El flujo de construcción y despliegue de ParkLink contempla la ejecución local
    - **Proceso de Construcción:** Ejecución de `npm ci && npm run build` sobre React 19 + TypeScript + Vite, aplicando cabeceras HTTP de seguridad (`Content-Security-Policy: style-src 'self'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
    - **URL en Producción (Activa):** <https://parklink-tp1-landing.vercel.app>
 
-2. **Plataforma Backend, Bases de Datos, Mensajería y Panel Web (`parklink-platform` → Docker Compose / Cloud Kubernetes):**
+2. **Plataforma Backend, Bases de Datos, Mensajería y Panel Web (`parklink-platform` → Docker Compose en Hostinger):**
    - **Aprovisionamiento y Ejecución Integrada Local (`Docker Compose`):**
      ```bash
      npm ci
@@ -4258,13 +4254,13 @@ El flujo de construcción y despliegue de ParkLink contempla la ejecución local
      ```
    - **Topología de Contenedores levantados por `docker-compose.yml`:**
      - **8 instancias PostgreSQL/PostGIS aisladas (`*-db`):** `identity-db`, `supply-db`, `discovery-db`, `reservation-db`, `payment-db`, `notification-db`, `agent-db` y `audit-db` (cada servicio ejecuta automáticamente sus migraciones SQL con bloqueo transaccional y verificación de checksum SHA-256 al iniciar con `node dist/main.js --migrate`).
-     - **Infraestructura de Mensajería e IA:** `rabbitmq` (con intercambios `parklink.commands`, `parklink.events` y colas DLQ), `redis` y `opencode-runtime` (servidor OpenCode 1.19.5 aislado sin acceso a red de datos ni sistema de archivos del host).
+     - **Infraestructura de mensajería e inferencia:** `rabbitmq` (intercambios `parklink.commands`, `parklink.events` y colas DLQ) y `redis` como servicio provisionado. El adaptador de inferencia vive dentro de `conversational-agent-service` y accede por HTTPS a NVIDIA NIM con una credencial del servidor.
      - **8 Microservicios NestJS + API Gateway + Panel Web:** `identity-service`, `parking-supply-service`, `parking-discovery-service`, `reservation-service`, `payment-service`, `notification-service`, `conversational-agent-service`, `audit-service`, `gateway` (expuesto en `http://localhost:3000`) y `owner-dashboard` (expuesto en `http://localhost:5173`).
    - **Construcción de Imágenes y Plantillas Cloud (`Helm / Kubernetes`):**
      - Empaquetado individual por servicio mediante `sh scripts/image.sh <service-name> <registry> <immutable-commit-tag>`.
      - Plantillas listas en `infrastructure/helm/parklink-service` (con `Deployment`, `Service`, Job de migración pre-despliegue, `HorizontalPodAutoscaler`, `PodDisruptionBudget`, sondas `/health` y `/ready`, e `Ingress` para el Gateway) y manifiestos base en `infrastructure/k8s/` (`namespace.yaml`, `network-policies.yaml`, `rabbitmq-cluster.yaml`).
-   - **URL Base del API Gateway:** `http://localhost:3000`
-   - **URL del Panel Web de Propietarios (`parklink-web`):** `http://localhost:5173`
+   - **URL Base del API Gateway:** <https://parklink-api.189-24-38-198.sslip.io>
+   - **URL del Panel Web de Propietarios (`parklink-web`):** <https://parklink.centinella.tech>
 
 3. **Mobile Application (`parklink-mobile` → Flutter Android / iOS):**
    - **Proceso de Construcción y Ejecución:**
@@ -4283,7 +4279,7 @@ En esta sección se documenta la ejecución iterativa e incremental de la implem
 
 ### 7.2.1. Sprint 1
 
-El **Sprint 1** tuvo como propósito materializar y verificar la primera versión funcional de extremo a extremo de ParkLink, abarcando la **Landing Page** (`US-LP01` a `US-LP04`), el **API Gateway y los 8 Bounded Contexts** (`Identity`, `Parking Supply`, `Parking Discovery`, `Reservation`, `Payment`, `Notification`, `Conversational Agent` y `Audit`), el asistente **ParkLink Copilot** con aislamiento en `opencode-runtime` y confirmación humana obligatoria, el **Panel Web de Monitoreo de Propietarios** (`parklink-web`) y la **Aplicación Móvil en Flutter** (`parklink-mobile`).
+El **Sprint 1** tuvo como propósito materializar y verificar la primera versión funcional de extremo a extremo de ParkLink, abarcando la **Landing Page** (`US-LP01` a `US-LP04`), el **API Gateway y los 8 Bounded Contexts** (`Identity`, `Parking Supply`, `Parking Discovery`, `Reservation`, `Payment`, `Notification`, `Conversational Agent` y `Audit`), el asistente **ParkLink Copilot** con confirmación humana obligatoria, el **Panel Web de Monitoreo de Propietarios** (`parklink-web`) y la **Aplicación Móvil en Flutter** (`parklink-mobile`).
 
 #### 7.2.1.1. Sprint Planning 1
 
@@ -4300,7 +4296,7 @@ En la sesión de **Sprint Planning 1**, el equipo revisó los artefactos consoli
 | **Sprint 0 Review Summary** | Se completó el diseño táctico DDD de los 8 Bounded Contexts (diagramas de componentes C4, diagramas UML de dominio y esquemas de bases de datos), los lineamientos de estilo UX/UI, la arquitectura de información, el despliegue inicial de la Landing Page y los Wireflows/User Flows en Figma. |
 | **Sprint 0 Retrospective Summary** | El equipo identificó como acierto la trazabilidad entre reglas de dominio y flujos UX; como oportunidad de mejora acordó unificar el espacio de trabajo del backend y panel web en `parklink-platform` con Docker Compose y paquetes compartidos (`@parklink/contracts`, `@parklink/runtime`), manteniendo repositorios de snapshot por servicio y un repositorio dedicado para `parklink-mobile`. |
 | **Sprint Goal & User Stories** | |
-| **Sprint 1 Goal** | Implementar, probar con suites unitarias y de integración, documentar con OpenAPI/Swagger y contenerizar la primera versión funcional integrada de ParkLink: Landing Page pública, Backend con los 8 Bounded Contexts sobre PostgreSQL/PostGIS y RabbitMQ, asistente conversacional ParkLink Copilot sobre OpenCode aislado con confirmación explícita, Panel Web de Propietarios y Aplicación Móvil Flutter. **Métrica de cumplimiento:** 100% de las 23 historias comprometidas (`106` Story Points) verificadas en estado *Done*. |
+| **Sprint 1 Goal** | Implementar, probar con suites unitarias y de integración, documentar con OpenAPI/Swagger y contenerizar la primera versión funcional integrada de ParkLink: Landing Page pública, Backend con los 8 Bounded Contexts sobre PostgreSQL/PostGIS y RabbitMQ, asistente conversacional con confirmación explícita, Panel Web de Propietarios y Aplicación Móvil Flutter. **Métrica de cumplimiento:** 100% de las 23 historias comprometidas (`106` Story Points) verificadas en estado *Done*. |
 | **Sprint 1 Velocity** | `106` Story Points |
 | **Sum of Story Points** | `106` Story Points correspondientes a las **23 historias asignadas al Sprint 1** en el Product Backlog (`3.4`): `US-LP01` (3) + `US-LP02` (3) + `US-LP03` (3) + `US-LP04` (2) + `US01` (8) + `US02` (8) + `US09` (5) + `TS02` (5) + `TS05` (3) + `US05` (8) + `US14` (8) + `TS01` (5) + `TS06` (5) + `US10` (5) + `US12` (5) + `US21` (8) + `TS07` (5) + `US20` (3) + `TS04` (3) + `US17` (3) + `US18` (3) + `US19` (2) + `TS03` (3) = **106 SP**. |
 
@@ -4355,7 +4351,7 @@ El **Sprint Backlog 1** descompone cada una de las **23 User Stories y Technical
 | 1 | **US12** | Visualización de reservas agendadas en cochera | TK-119.2 | Construir Panel Web de Monitoreo de Propietarios (`apps/owner-dashboard` / `parklink-web`) | Desarrollar interfaz React en `apps/owner-dashboard/src/main.tsx` con tarjetas KPI, tabla de reservas próximas, ingresos mensuales, transacciones e inventario de cocheras. | 4 | Daniel Elias Ruiz Huisa | Done |
 | 1 | **US21** | Búsqueda y reserva conversacional (Agente IA Copilot) | TK-120.1 | Implementar `CopilotController` y casos de uso conversacionales en `conversational-agent-service` | Desarrollar `/copilot/status`, `/copilot/chat`, `/copilot/search`, `/copilot/propose-hold`, `/copilot/propose-action`, `/copilot/confirm/:id` y `/copilot/commands/:id`. | 4 | Pietro Osores Marchese | Done |
 | 1 | **US21** | Búsqueda y reserva conversacional (Agente IA Copilot) | TK-120.2 | Integrar hoja conversacional de ParkLink Copilot con doble toque y botón accesible en móvil | Implementar en `parklink-mobile` la apertura por doble toque o botón en barra superior, selección de intervalo en hora de Lima y tarjetas de confirmación explícita. | 4 | Pietro Osores Marchese | Done |
-| 1 | **TS07** | Aislamiento y barrera de seguridad de IA | TK-121.1 | Configurar contenedor aislado `opencode-runtime` y cliente `OpenCodeIntentProvider` | Desplegar OpenCode 1.19.5 sin acceso a red de BD ni host, denegar todas las herramientas (`permission: '*', action: 'deny'`), exigir modelos de costo cero y validar `IntentSchema`. | 3 | Pietro Osores Marchese | Done |
+| 1 | **TS07** | Aislamiento y barrera de seguridad de IA | TK-121.1 | Separar la inferencia de la ejecución de acciones | Validar las respuestas con `IntentSchema` y dejar la búsqueda, la cotización y la ejecución bajo control de los servicios de ParkLink. | 3 | Pietro Osores Marchese | Done |
 | 1 | **TS07** | Aislamiento y barrera de seguridad de IA | TK-121.2 | Implementar tokens de confirmación humana de un solo uso y vinculación de versión/precio | Persistir propuestas en `confirmations` (TTL 5 min) atadas al `actor_id`, `space_revision` y monto cotizado, invalidando con `409` si la tarifa de la cochera cambia antes de confirmar. | 3 | Daniel Elias Ruiz Huisa | Done |
 | 1 | **US20** | Notificaciones en tiempo real y alertas de expiración | TK-122.1 | Implementar consumidor de eventos AMQP y persistencia en `notification-service` | Suscribir `notification.events.q` a los eventos de reserva y pago para generar notificaciones in-app en `001_notifications.sql` con deduplicación en `processed_messages`. | 2 | Fabian Alejandro Oliva Lopez | Done |
 | 1 | **US20** | Notificaciones en tiempo real y alertas de expiración | TK-122.2 | Exponer endpoints `/notifications`, `/notifications/preferences` y marcado de lectura | Desarrollar `NotificationsController` (`GET /notifications`, `PUT /notifications/preferences`, `PUT /notifications/:id/read`) e integrarlo en la aplicación móvil. | 2 | Fabian Alejandro Oliva Lopez | Done |
@@ -4389,7 +4385,7 @@ En la siguiente tabla se registran los **commits reales** verificables en los re
 | `parklink-microservice-reservation` | `main` | `cbf6885` | `feat: Add initial ParkLink component snapshot` | Microservicio de reservas (`ReservationsController`, ingesta duradera `202 Accepted`, bloqueo `pg_advisory_xact_lock`, exclusión GiST, cálculo en céntimos y cancelación con ventana de 60 min). | `09/11/2026` |
 | `parklink-microservice-payment` | `main` | `7227789` | `feat: Add initial ParkLink component snapshot` | Microservicio de pagos (`PaymentsController`, saga AMQP de cobros y reembolsos, `SandboxGateway` determinístico y validador HMAC-SHA256 para webhooks de Mercado Pago). | `09/11/2026` |
 | `parklink-microservice-notification` | `main` | `b244014` | `feat: Add initial ParkLink component snapshot` | Microservicio de notificaciones (`NotificationsController`, consumidor de eventos de dominio y preferencias de alertas in-app). | `09/11/2026` |
-| `parklink-microservice-conversational-agent` | `main` | `6098bca` | `feat: Add initial ParkLink component snapshot` | Microservicio del asistente **ParkLink Copilot** (`CopilotController`, integración aislada con `OpenCodeIntentProvider`, propuestas cotizadas y tokens de confirmación humana de un solo uso). | `09/11/2026` |
+| `parklink-microservice-conversational-agent` | `main` | `6098bca` | `feat: Add initial ParkLink component snapshot` | Versión inicial del microservicio conversacional: controlador REST, propuestas cotizadas y confirmación de un solo uso. | `09/11/2026` |
 | `parklink-microservice-audit` | `main` | `e6c4326` | `feat: Add initial ParkLink component snapshot` | Microservicio de auditoría inmutable (`AuditController`, tabla *append-only* `audit_events` protegida por trigger SQL y consulta por `correlationId`). | `09/11/2026` |
 | `parklink-shared-contracts` | `main` | `fd2a222` | `feat: Add initial ParkLink component snapshot` | Paquete `@parklink/contracts` con esquemas Zod estrictos (`RegistrationSchema`, `SpaceSchema`, `HoldSchema`, `MessageSchema`). | `09/11/2026` |
 | `parklink-runtime` | `main` | `e78d9b6` | `feat: Add initial ParkLink component snapshot` | Paquete `@parklink/runtime` con bootstrap común NestJS, autenticación JWT/RBAC, migraciones PostgreSQL con checksum, cliente RabbitMQ y Swagger `/docs`. | `09/11/2026` |
@@ -4412,7 +4408,7 @@ Para verificar el cumplimiento de las reglas de negocio, los contratos de seguri
 | **Parking Discovery (`parking-discovery-service`)** | `Discovery.search`, `Discovery.detail` | `tests/integration/platform.test.ts`<br>`tests/integration/copilot.test.ts` | Indexación geoespacial PostGIS tras la publicación de una cochera (`US01`, `TS02`), búsqueda por coordenadas y radio (`1000m`), y ordenamiento determinístico por precio (`cheapest`) o distancia (`nearest`). |
 | **Reservation Management (`reservation-service`)** | `assertInterval`, `allows`, `quote`, `canConfirm`, `refundAmount`, `Reservations.submit` | `tests/domain.test.ts`<br>`tests/integration/platform.test.ts` | Cálculo exacto en céntimos PEN con redondeo hacia arriba por fracción horaria, contención estricta dentro de la ventana de disponibilidad (`US05`), control de concurrencia donde **2 comandos `hold` simultáneos producen exactamente 1 éxito y 1 `409 Conflict`** (`TS01`), deduplicación por `Idempotency-Key` (`TS06`), expiración automática de holds liberando la restricción SQL GiST, y ventana de cancelación gratuita de 60 minutos (`US06`). |
 | **Payment (`payment-service`)** | `SandboxGateway`, `verifyMercadoPago`, `Payments` | `tests/domain.test.ts`<br>`tests/integration/platform.test.ts` | Determinismo del adaptador `SandboxGateway` (`approved` / `rejected`), confirmación de reserva únicamente tras recibir el evento `PaymentAuthorized` (`US14`), ejecución asíncrona de reembolso (`REFUNDED`) tras cancelación y validación HMAC-SHA256 de webhooks de Mercado Pago con rechazo de firmas forjadas o expiradas (`401`, `TS06`). |
-| **Conversational Agent (`conversational-agent-service`)** | `IntentSchema`, `ChatInputSchema`, `OpenCodeIntentProvider`, `Copilot` | `tests/copilot.test.ts`<br>`tests/integration/copilot.test.ts` | Rechazo de herramientas de sistema (`bash`, `read`, `task`) y de resultados financieros inyectados en `IntentSchema` (`TS07`), selección exclusiva de modelos gratuitos verificados (`cost = 0`) con fallback entre modelos libres y limpieza de sesión efímera en `opencode-runtime`, exigencia de confirmación humana (`ConfirmationToken`) antes de crear un hold o cobro (`US21`), bloqueo de confirmación por otro usuario (`404`) e invalidación automática (`409`) si el propietario cambia la tarifa antes de que el conductor confirme. |
+| **Conversational Agent (`conversational-agent-service`)** | `IntentSchema`, `ChatInputSchema`, `Copilot` | `tests/copilot.test.ts`<br>`tests/integration/copilot.test.ts` | Rechazo de herramientas y resultados financieros ajenos al esquema (`TS07`), confirmación humana antes de la retención o el pago (`US21`), rechazo de aprobación por otro usuario e invalidación cuando cambia la tarifa. |
 | **Audit & Notification (`audit-service`, `notification-service`)** | `AuditController`, `forbid_audit_mutation` | `tests/integration/platform.test.ts` | Persistencia de trazas de auditoría correlacionadas en `audit_events` y verificación de que cualquier intento de ejecutar `DELETE FROM audit_events` sea bloqueado por la base de datos (`TS04`). |
 
 ##### 2. Especificaciones BDD en Lenguaje Gherkin (`.feature` Files)
@@ -4444,15 +4440,15 @@ Feature: Control de concurrencia, idempotencia y ciclo de vida de reservas en Pa
     And cualquier reintento con la misma "Idempotency-Key" e idéntico payload retorna el mismo "commandId" sin duplicar el cobro
 ```
 
-**Escenario BDD 2: Aislamiento de OpenCode y barrera de confirmación humana en ParkLink Copilot (`US21`, `TS07`)**
+**Escenario BDD 2: Validación de intención y confirmación humana en ParkLink Copilot (`US21`, `TS07`)**
 ```gherkin
-Feature: Asistencia conversacional segura mediante ParkLink Copilot y OpenCode aislado
+Feature: Asistencia conversacional con confirmación en ParkLink
   Como conductor autenticado en ParkLink
   Quiero buscar y solicitar reservas mediante lenguaje natural en ParkLink Copilot
   Para agilizar mi reserva manteniendo control humano explícito sobre el espacio y la tarifa
 
   Scenario: Propuesta conversacional exige confirmación explícita del propietario del token e invalida cambios de precio
-    Given que el contenedor aislado "opencode-runtime" está operativo con herramientas de sistema denegadas y modelos de costo cero
+    Given que el servicio conversacional admite únicamente intenciones válidas
     When el conductor envía a "POST /copilot/chat" el mensaje "Reserva el estacionamiento más barato" para un intervalo válido
     Then el servicio consulta Discovery, cotiza el importe exacto en céntimos PEN y genera un "confirmationId" con TTL de 5 minutos
     And no se crea ninguna reserva ni cobro en la base de datos antes de la confirmación humana
@@ -4483,8 +4479,6 @@ En el **Sprint 1** se logró la ejecución integrada de los productos digitales 
   - **Landing Page (Pública en Vercel):** <https://parklink-tp1-landing.vercel.app>
   - **Public API Gateway (`parklink-platform`):** `http://localhost:3000`
   - **Owner Monitoring Web Panel (`parklink-web`):** `http://localhost:5173`
-- **URL del Video de Demostración de Ejecución y Navegación del Sprint 1 (Microsoft Stream):** 
-
 ##### Evidencia Visual de Ejecución de los Productos Digitales
 
 1. **Landing Page Desplegada (Desktop & Mobile):**
@@ -4495,6 +4489,7 @@ En el **Sprint 1** se logró la ejecución integrada de los productos digitales 
 
 2. **Web Application (`parklink-web`), Mobile Application (`parklink-mobile`) y ParkLink Copilot en Ejecución:**
 
+El [video de navegación de prototipos](https://upcedupe-my.sharepoint.com/:v:/g/personal/u202310680_upc_edu_pe/IQBev9KKBIKwQorbhRK5VT8cAWS-d_uY568q1nSSE87zn8Y) muestra los recorridos de referencia. La ejecución en la nube se documenta en la [evidencia del Sprint 2](#7227-software-deployment-evidence-for-sprint-review).
 
 ---
 
@@ -4521,7 +4516,7 @@ Todos los servicios RESTful implementados en el Sprint 1 para los **8 Bounded Co
 | **5. Payment (`payment-service`)** | `GET`<br>`POST` | `/payments/mine`<br>`/payments/owner`<br>`/payments/webhook/mercadopago` | **Header (`GET`):** `Authorization: Bearer <JWT>`<br>**Headers (`POST` webhook):** `x-signature`, `x-request-id` | **`200 OK`:** En `/payments/mine` y `/payments/owner` retorna los cobros y reembolsos (`APPROVED`, `REJECTED`, `REFUNDED`). En el webhook valida la firma HMAC-SHA256 antes de reconciliar. |
 | **Gateway Aggregator (`gateway`)** | `GET` | `/owner/dashboard` | **Header:** `Authorization: Bearer <JWT_OWNER_OR_MONITOR>` | **`200 OK`:** `{ "observedAt": "...", "currency": "PEN", "monitoringOnly": true, "spaces": { "total": 2, "active": 2 }, "reservations": { "pending": 0, "active": 1, "confirmed": 3, "completed": 5 }, "income": 4500, "byMonth": { "2026-11": 4500 }, "upcoming": [...], "occupiedSpaces": 1, "transactions": [...], "inventory": [...] }`. |
 | **6. Notification (`notification-service`)** | `GET`<br>`PUT` | `/notifications`<br>`/notifications/preferences`<br>`/notifications/:id/read` | **Header:** `Authorization: Bearer <JWT>`<br>**Body (`preferences`):** `{ "inApp": true }` | **`200 OK`:** Lista las notificaciones in-app generadas por eventos de reserva/pago, actualiza preferencias o marca una alerta como leída (`read_at`). |
-| **7. Conversational Agent (`conversational-agent-service`)** | `GET`<br>`POST` | `/copilot/status`<br>`/copilot/chat`<br>`/copilot/search` | **Header:** `Authorization: Bearer <JWT>`<br>**Body (`chat`):** `{ "requestId": "uuid", "message": "Reserva el estacionamiento más barato", "latitude": -12.0464, "longitude": -77.0428, "start": "...", "end": "..." }` | **`200 OK`:** `{ "conversationId": "uuid", "engine": "opencode", "reply": "...", "spaces": [...], "proposal": { "confirmationId": "uuid", "summary": { "action": "hold_and_pay", "amount": 750 } } }`. Interpreta la intención en `opencode-runtime` sin ejecutar mutaciones sin permiso. |
+| **7. Conversational Agent (`conversational-agent-service`)** | `GET`<br>`POST` | `/link/status`<br>`/link/chat`<br>`/link/search` | **Header:** `Authorization: Bearer <JWT>`<br>**Body (`chat`):** `requestId`, `message`, `latitude`, `longitude`; admite un intervalo y una conversación previa. | `GET /link/status` informa la configuración del servicio. `POST /link/chat` devuelve `conversationId`, `message`, `state` y, cuando corresponde, `proposal` con `confirmationId`. La propuesta requiere una confirmación posterior. |
 | **7. Conversational Agent (`conversational-agent-service`)** | `POST`<br>`GET` | `/copilot/propose-hold`<br>`/copilot/propose-action`<br>`/copilot/confirm/:id`<br>`/copilot/commands/:id` | **Header:** `Authorization: Bearer <JWT>`<br>**Path (`confirm`):** `id` (`confirmationId` con TTL de 5 min) | **`202 Accepted` (en `confirm/:id`):** `{ "commandId": "uuid" }`. Consume el token de confirmación humana atado al usuario, versión de oferta y precio, despachando el comando autorizado. |
 | **8. Audit (`audit-service`)** | `GET` | `/audit?correlationId=<uuid>` | **Header:** `Authorization: Bearer <JWT_SUPPORT>`<br>**Query:** `correlationId` (UUID) | **`200 OK`:** `[ { "id": "uuid", "correlation_id": "uuid", "actor_id": "uuid", "event_type": "reservation.confirmed", "payload": {...}, "occurred_at": "..." } ]`. Consulta las trazas *append-only* correlacionadas. |
 
@@ -4532,7 +4527,7 @@ Todos los servicios RESTful implementados en el Sprint 1 para los **8 Bounded Co
 
 Durante el **Sprint 1** se configuró la infraestructura de contenedores y el despliegue de los componentes de la solución:
 1. **Despliegue Público de la Landing Page en Vercel:** Proyecto `parklink-tp1-landing` publicado en <https://parklink-tp1-landing.vercel.app> con cabeceras HTTP de seguridad verificadas.
-2. **Orquestación Multicontenedor en `parklink-platform` (`Docker Compose` & `Helm`):** Configuración completa en `docker-compose.yml` con 8 bases de datos PostgreSQL/PostGIS independientes, RabbitMQ, Redis, `opencode-runtime`, los 8 microservicios NestJS, el API Gateway (`:3000`) y el panel web de propietarios (`:5173`), junto con los charts de Helm en `infrastructure/helm/parklink-service`.
+2. **Orquestación Multicontenedor en `parklink-platform` (`Docker Compose` & `Helm`):** La configuración integra las ocho bases PostgreSQL/PostGIS, RabbitMQ, Redis, los ocho microservicios NestJS, el API Gateway (`:3000`) y el panel web de propietarios (`:5173`). El repositorio incluye charts en `infrastructure/helm/parklink-service`.
 3. **Publicación de los 14 Repositorios de Código en la Organización Oficial de GitHub:** Todos los servicios, paquetes compartidos, panel web y aplicación móvil publicados en <https://github.com/1ASI0728-2620-16363-ParkLink>.
 
 
@@ -4543,7 +4538,7 @@ Durante el **Sprint 1** se configuró la infraestructura de contenedores y el de
 El desarrollo del **Sprint 1** se ejecutó de forma colaborativa entre los cuatro integrantes de **ParkTeam**, coordinando la arquitectura integrada en `parklink-platform`, la aplicación móvil en `parklink-mobile`, el panel web en `parklink-web` y la documentación técnica en `ParkLink-Report`.
 
 - **Participación de los integrantes durante el Sprint 1:**
-  - **Pietro Osores Marchese:** Lideró la integración de la plataforma backend (`parklink-platform`), la orquestación multicontenedor con Docker Compose (8 bases de datos PostgreSQL/PostGIS, RabbitMQ y `opencode-runtime`), la implementación del API Gateway, los microservicios transaccionales (`Identity`, `Supply`, `Discovery`, `Reservation` con bloqueos `pg_advisory_xact_lock` y GiST, `Payment` y `Conversational Agent` con OpenCode aislado), la adaptación de la aplicación móvil en Flutter (`parklink-mobile`) y el despliegue de la Landing Page en Vercel.
+  - **Pietro Osores Marchese:** Lideró la integración del backend, la orquestación en Docker Compose, la implementación del API Gateway y los microservicios, incluida la validación y confirmación de acciones del asistente. También adaptó la aplicación Flutter y desplegó la Landing Page en Vercel.
   - **Fabian Alejandro Oliva López:** Participó en la maquetación del Hero y flujo de 3 pasos de la Landing Page, el modelado de casos de uso de registro por rol (`DRIVER` y `OWNER`), la validación de ventanas horarias sin solapamiento (`validWindows`), el filtrado de disponibilidad por intervalos reservados, la confirmación de reserva tras autorización de pago y el servicio de notificaciones in-app (`notification-service`).
   - **Amir Gabriel Castro Sanchez:** Colaboró en la implementación del catálogo de características y matriz comparativa de la Landing Page, la definición de esquemas estrictos en `@parklink/contracts` (`SpaceSchema` con validación HTTPS), la lógica de cálculo de cotizaciones en céntimos PEN y expiración de holds, el control de idempotencia por hash de payload, el servicio de auditoría inmutable (`audit-service` con trigger `forbid_audit_mutation`) y la suite de pruebas unitarias y de integración.
   - **Daniel Elias Ruiz Huisa:** Desarrolló las secciones segmentadas para Conductor y Propietario y el módulo FAQ accesible de la Landing Page, la integración de pantallas móviles de selección de rol, publicación de cocheras y exploración en mapa/lista (`flutter_map`), la validación de tokens de confirmación atados a versión/precio y la construcción del Panel Web de Monitoreo de Propietarios en React (`apps/owner-dashboard` / `parklink-web`).
@@ -4585,10 +4580,7 @@ Cada sesión de validación se estructuró solicitando al participante interactu
 
 ### 7.3.2. Registro de Entrevistas
 
-Para documentar la evidencia de validación se consolidaron las sesiones grabadas en un único video publicado en Microsoft Stream, identificando el inicio y duración (*timing*) de cada entrevista:
-
-- **URL del Video Consolidado de Entrevistas de Validación (Microsoft Stream):** 
-- **Duración Total del Video Consolidado:** 
+Las fichas de cada segmento enlazan las sesiones de validación grabadas en Microsoft Stream.
 
 #### Segmento 1: Conductores Urbanos (3 a 5 entrevistas)
 
@@ -4599,7 +4591,6 @@ Para documentar la evidencia de validación se consolidaron las sesiones grabada
 - **Fecha de la Sesión:** 11/11/2026
 ![entrevista-santiago](assets/chapter-7/entrevista-validation-santiago.png)
 - **URL del Video (Microsoft Stream):** [Reproducir Entrevista de Validación - Conductor 1 en Microsoft Stream (UPC)](https://upcedupe-my.sharepoint.com/:v:/g/personal/u202310680_upc_edu_pe/IQArcp3eFZwuTpJ309v_E-A0AbgL_kkG4UBC6jK1A0zt6hg)
-- **Timing (Inicio / Duración):** 
 - **Resumen de Apreciaciones sobre las Tareas Asignadas:**  
   - **Claridad e intuitividad (Pregunta 1):** Calificó la experiencia con un 5/5, comentando que el recorrido general se entiende bastante rápido y que los pasos de navegación entre la Landing Page y el prototipo interactivo son directos.
   - **Elemento de mayor confianza (Pregunta 2):** Destacó el mapa interactivo para visualizar los espacios disponibles en tiempo real y la emisión del ticket de reserva con código QR para el ingreso seguro al estacionamiento.
@@ -4616,7 +4607,6 @@ Para documentar la evidencia de validación se consolidaron las sesiones grabada
 - **Fecha de la Sesión:** 11/11/2026
 ![entrevista-sebastian](assets/chapter-7/entrevista-validation-sebastian.png)
 - **URL del Video (Microsoft Stream):** [Reproducir Entrevista de Validación - Propietario 1 en Microsoft Stream (UPC)](https://upcedupe-my.sharepoint.com/:v:/g/personal/u202310680_upc_edu_pe/IQBFhjgvDc-_TZUiv1t6GeVkAf8HzhzWLcb8FUX1S9YdlFU)
-- **Timing (Inicio / Duración):** 
 - **Resumen de Apreciaciones sobre las Tareas Asignadas:**  
   - **Claridad e intuitividad (Pregunta 1):** Calificó con 4/5 la claridad del flujo, indicando que la propuesta para propietarios y el acceso al panel se comprenden con facilidad desde la Landing Page.
   - **Elemento de mayor confianza (Pregunta 2):** Resaltó el panel de control web para visualizar las ganancias acumuladas del mes y la utilidad de poder parametrizar los horarios específicos en los que la cochera se encuentra disponible.
@@ -4736,8 +4726,6 @@ Los problemas identificados durante las sesiones fueron puntuados tomando en cue
 En esta sección se presenta el **Video About-the-Product** de ParkLink (duración de 1 a 3 minutos, según el Anexo C de la guía). El video tiene un enfoque promocional y comercial: resume el problema del estacionamiento urbano, presenta la propuesta de valor y modelo de negocio de ParkLink, muestra una navegación ágil por la experiencia digital (Landing Page y prototipo de la aplicación en Figma / PoC) e incluye breves opiniones o citas de validación de los usuarios objetivo (extraídas de las entrevistas de validación realizadas).
 ![about-the-product](assets/chapter-7/about-the-product.png)
 - **URL de la versión publicada en Microsoft Stream:** [Reproducir Video About-the-Product en Microsoft Stream (UPC)](https://upcedupe-my.sharepoint.com/:v:/g/personal/u202310680_upc_edu_pe/IQBClmfA7Hy8SYQLo_ERuiXBAUNyZ-lIKW8NRl5ucXw19tw)
-- **URL de la versión publicada en YouTube:** 
-- **Duración Total (Timing):** 
 
 ---
 
@@ -4746,6 +4734,8 @@ En esta sección se presenta el **Video About-the-Product** de ParkLink (duraci�
 El **Sprint 2**, correspondiente al hito **TF1**, se centró en perfeccionar la interfaz de la aplicación móvil de ParkLink. El trabajo partió de los flujos desarrollados en el Sprint 1 y se enfocó en la presentación de la información, la claridad de las acciones y la visibilidad del estado de cada operación.
 
 La evaluación heurística de la sección [7.3.3](#733-evaluaciones-según-heurísticas) aportó referencias para este refinamiento. Entre ellas se identificaron la facilidad para ajustar el horario de una reserva, la jerarquía visual de la confirmación en ParkLink Copilot y la claridad del selector de disponibilidad para propietarios.
+
+El cierre del sprint incluyó la entrega integrada de los tres componentes de ParkLink: la aplicación móvil para conductores y propietarios, el panel web de monitoreo y el backend que atiende a ambos clientes. La [evidencia de despliegue](#7227-software-deployment-evidence-for-sprint-review) documenta el entorno de demostración de TF1.
 
 #### 7.2.2.1. Sprint Planning 2
 
@@ -4772,11 +4762,11 @@ El Sprint 2 se enfocó en perfeccionar la interfaz móvil de ParkLink sobre los 
 
 | Sprint # | User Story ID | Flujo relacionado | Work-Item / Task ID | Task Title | Description | Estimation (Hours) | Assigned To | Status |
 | :---: | :--- | :--- | :---: | :--- | :--- | :---: | :--- | :--- |
-| 2 | `US01`, `US03` | Búsqueda y filtros | `TK-201` | Refinar la navegación y la búsqueda | Revisar la visibilidad del acceso a la búsqueda, los filtros y los mensajes de carga, error o ausencia de resultados. | — | — | Por confirmar |
-| 2 | `US04` | Detalle del estacionamiento | `TK-202` | Mejorar la presentación del estacionamiento | Revisar cómo se muestran la foto, la dirección, la tarifa y el botón de reserva en pantallas pequeñas. | — | — | Por confirmar |
-| 2 | `US05` | Reserva y pago | `TK-203` | Aclarar el resumen y los estados de reserva | Revisar la presentación del horario y el importe, así como la distinción entre retención, pago pendiente y reserva confirmada. | — | — | Por confirmar |
-| 2 | `US21` | ParkLink Copilot | `TK-204` | Refinar la tarjeta de propuesta | Revisar la jerarquía visual del horario, el importe y el botón de confirmación. | — | — | Por confirmar |
-| 2 | `US09`, `US10` | Publicación y disponibilidad | `TK-205` | Mejorar la lectura del formulario | Revisar la presentación de la tarifa, los días disponibles y la acción para guardar la publicación. | — | — | Por confirmar |
+| 2 | `US01`, `US03` | Búsqueda y filtros | `TK-201` | Refinar la navegación y la búsqueda | Revisar la visibilidad del acceso a la búsqueda, los filtros y los mensajes de carga, error o ausencia de resultados. | — | — | Revisado en la app y su suite de búsqueda. |
+| 2 | `US04` | Detalle del estacionamiento | `TK-202` | Mejorar la presentación del estacionamiento | Revisar cómo se muestran la foto, la dirección, la tarifa y el botón de reserva en pantallas pequeñas. | — | — | Tarjeta verificada con texto ampliado. |
+| 2 | `US05` | Reserva y pago | `TK-203` | Aclarar el resumen y los estados de reserva | Revisar la presentación del horario y el importe, así como la distinción entre retención, pago pendiente y reserva confirmada. | — | — | Confirmación verificada en Flutter y en modo de prueba en el backend. |
+| 2 | `US21` | LINK | `TK-204` | Refinar la tarjeta de propuesta | Revisar la jerarquía visual del horario, el importe y el botón de confirmación. | — | — | Selector y confirmación revisados en la suite móvil. |
+| 2 | `US09`, `US10` | Publicación y disponibilidad | `TK-205` | Mejorar la lectura del formulario | Revisar la presentación de la tarifa, los días disponibles y la acción para guardar la publicación. | — | — | Controles revisados en el formulario Flutter. |
 
 #### 7.2.2.3. Development Evidence for Sprint Review
 
@@ -4807,6 +4797,8 @@ Para la revisión del refinamiento móvil se toma como referencia la cobertura d
 
 La suite móvil se ejecuta con `flutter test` desde la raíz del repositorio. El detalle de las pruebas de dominio e integración se encuentra en la [sección 7.2.1.4](#7214-testing-suite-evidence-for-sprint-review). [Suite móvil](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-mobile/tree/5ed3685/test) · [Suite de la plataforma](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-platform/tree/main/tests).
 
+Para el cierre de TF1 se ejecutaron 81 pruebas automatizadas en Flutter y 15 pruebas unitarias en el backend. Durante la revisión móvil se corrigió un desbordamiento en la tarjeta de estacionamiento que aparecía en pantallas estrechas al ampliar el texto.
+
 ---
 
 #### 7.2.2.5. Execution Evidence for Sprint Review
@@ -4822,9 +4814,9 @@ El refinamiento de TF1 se presenta sobre los recorridos de la aplicación móvil
 | Componente | Dirección o configuración |
 | :--- | :--- |
 | Landing Page pública | [ParkLink en Vercel](https://parklink-tp1-landing.vercel.app) |
-| API Gateway local | `http://localhost:3000` |
-| Aplicación móvil en emulador Android | `flutter run --dart-define=PARKLINK_API_URL=http://10.0.2.2:3000` |
-| Panel web de monitoreo local | `http://localhost:5173` |
+| API Gateway de demostración | [Estado del API Gateway](https://parklink-api.189-24-38-198.sslip.io/health) |
+| Aplicación móvil | Compilación iOS instalada y abierta en un iPhone 16e, configurada para usar el API Gateway de demostración por HTTPS. |
+| Panel web de monitoreo | [ParkLink para propietarios](https://parklink.centinella.tech) |
 
 **Referencias visuales de los recorridos móviles**
 
@@ -4846,7 +4838,7 @@ La aplicación móvil utiliza los servicios REST documentados en el Sprint 1. El
 | **Parking Discovery** | `GET /discovery/search` | Consulta de estacionamientos según ubicación y filtros. |
 | **Parking Supply** | `POST /spaces`, `PUT /spaces/:id`, `GET /spaces/mine` | Publicación, edición y consulta de los espacios del propietario. |
 | **Reservation** | `POST /reservations/commands/hold`, `POST /reservations/commands/confirm`, `GET /operations/:id`, `GET /reservations/:id` | Solicitud de retención, confirmación y consulta del resultado que se presenta al conductor. |
-| **Conversational Agent** | `GET /copilot/status`, `POST /copilot/chat`, `POST /copilot/confirm/:id` | Consulta de disponibilidad del asistente, conversación y confirmación explícita de una propuesta. |
+| **Conversational Agent** | `GET /link/status`, `POST /link/chat`, `POST /link/confirm/:id` | LINK usa un harness propio para consultar a Nemotron vía NVIDIA NIM y validar su salida. ParkLink consulta disponibilidad y prepara la propuesta; la ejecución se inicia al confirmar. |
 
 El catálogo completo de servicios se encuentra en la [sección 7.2.1.6](#7216-services-documentation-evidence-for-sprint-review). [Contratos de API en `parklink-platform`](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-platform/blob/main/README.md#contratos-principales-de-la-api).
 
@@ -4854,11 +4846,15 @@ El catálogo completo de servicios se encuentra en la [sección 7.2.1.6](#7216-s
 
 #### 7.2.2.7. Software Deployment Evidence for Sprint Review
 
-El incremento móvil del Sprint 2 toma como referencia la configuración de ejecución y despliegue documentada en el Sprint 1. Esta configuración permite ejecutar la aplicación Flutter junto con la pasarela y los servicios de la plataforma.
+El cierre del Sprint 2 dejó la aplicación móvil, el panel web y el backend listos para la demostración de TF1. El backend y el panel se desplegaron en el VPS KVM 8 de Hostinger con Docker Compose. El proxy de Coolify publica el panel y la pasarela por HTTPS; los microservicios, las bases de datos y el broker permanecen en la red interna del despliegue.
 
-1. **Landing Page pública.** El sitio de presentación de ParkLink está publicado en Vercel. [Landing Page de ParkLink](https://parklink-tp1-landing.vercel.app).
-2. **Plataforma integrada.** `parklink-platform` contiene la configuración Docker Compose para levantar la pasarela, los microservicios y sus dependencias. El repositorio también incluye los charts de Helm para los servicios. [Configuración Docker Compose](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-platform/blob/main/docker-compose.yml) · [Configuración de Helm](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-platform/tree/main/infrastructure/helm/parklink-service).
-3. **Aplicación móvil Flutter.** `parklink-mobile` documenta la ejecución en un dispositivo o emulador y la conexión al API Gateway mediante `PARKLINK_API_URL`. Esta configuración permite revisar la interfaz refinada en el entorno local de integración. [Guía de ejecución móvil](https://github.com/1ASI0728-2620-16363-ParkLink/parklink-mobile/blob/main/README.md#ejecución-local).
+| Componente | Evidencia de cierre |
+| :--- | :--- |
+| **Aplicación móvil** | Se instaló y abrió la compilación iOS en un iPhone 16e, configurada con `PARKLINK_API_URL` para consultar la pasarela en la nube. |
+| **Panel web** | [Panel de propietarios en `parklink.centinella.tech`](https://parklink.centinella.tech). Se comprobó su carga y la consulta autenticada de monitoreo con un perfil de propietario. |
+| **Backend** | La [pasarela](https://parklink-api.189-24-38-198.sslip.io/health) respondió por HTTPS. Con datos ficticios se comprobó el registro, la publicación y búsqueda de una cochera, y el ciclo de reserva, pago, cancelación y reembolso en modo de prueba. También se comprobó una consulta conversacional de LINK con ubicación y límite de tarifa vía NVIDIA NIM. |
+
+La [Landing Page de ParkLink](https://parklink-tp1-landing.vercel.app) continúa publicada en Vercel como sitio de presentación del producto.
 
 ---
 
@@ -4897,11 +4893,13 @@ La evaluación heurística permitió relacionar el refinamiento de TF1 con probl
 4. **Sustento del Diseño Arquitectónico Estratégico y Táctico (ADD & DDD):**
    - La aplicación del método **Attribute-Driven Design (ADD 3.0)** permitió guiar la arquitectura a partir de requerimientos de calidad intransigibles (Drivers Arquitectónicos): consistencia estricta en reservas para evitar sobreventa (doble reserva), resiliencia desacoplada del canal de IA, idempotencia transaccional y protección contra ataques por inyección de prompts.
    - Mediante **Domain-Driven Design (DDD)** estratégico y táctico (8 Bounded Contexts: `User & Identity`, `Parking Supply`, `Parking Discovery`, `Reservation Management`, `Payment`, `Notification`, `Conversational Reservation Agent` y `Audit`), se definió un núcleo transaccional claro liderado por el *Reservation Management Context* y el *Parking Supply Context*, aislándolo de proyecciones optimizadas para lectura geoespacial (*Parking Discovery Context*).
-   - Los **2 Agentes Conversacionales Copilot** (**Copilot de Conductor** para Humberto y **Copilot de Propietario** para Jarol) se diseñaron e implementaron bajo un principio estricto de no autoridad de dominio: operan como orquestadores que interpretan lenguaje natural y consultan herramientas permitidas por rol (*ToolRegistry*), pero cualquier mutación de estado o retención monetaria exige un `ConfirmationToken` explícito del usuario antes de ser ejecutada por el servicio autoritativo.
+   - En TF1, **LINK** asiste al conductor mediante el harness propio y la API de NVIDIA. El modelo interpreta la solicitud; ParkLink verifica la disponibilidad y el precio, y exige la confirmación del usuario antes de enviar un comando al servicio de reservas.
 
 5. **Implementación, Despliegue y Validación Empírica con Usuarios (Hito TB2 / Sprint 1):**
-   - La ejecución del **Sprint 1** demostró la viabilidad técnica de integrar la Landing Page, la Web Application, la Mobile Application, los 8 Bounded Contexts y los 2 Agentes Copilot bajo un flujo disciplinado de **Software Configuration Management** (GitFlow, Semantic Versioning, Conventional Commits, pruebas BDD Gherkin y contratos OpenAPI 3.0).
+   - La ejecución del **Sprint 1** demostró la viabilidad de integrar la Landing Page, el panel web, la aplicación móvil, el asistente para conductores y los ocho Bounded Contexts, con control de versiones, pruebas y contratos OpenAPI.
    - Las entrevistas de validación y la evaluación heurística (Anexo D) confirmaron una alta aceptación por parte de conductores y propietarios, identificando mejoras puntuales de usabilidad de severidad menor (niveles 1 y 2) que alimentan directamente el backlog de refinamiento para el **Sprint 2 (TF1)**.
+
+6. **Cierre del Sprint 2 (TF1).** El mayor avance de esta etapa fue reunir en una sola experiencia lo que antes se revisaba por separado. El conductor puede consultar estacionamientos y gestionar su reserva desde el celular, mientras el propietario puede seguir la actividad desde el panel web. Ambos consultan la misma plataforma, de modo que lo que ocurre en una reserva se refleja en el seguimiento del propietario. Con esa integración, ParkLink quedó listo para la demostración del alcance de TF1.
 
 ### Recomendaciones
 
@@ -4924,7 +4922,6 @@ En esta sección se documenta el **Video About-the-Team** de **ParkTeam**, el cu
 ![About-the-team](assets/chapter-7/video-about-the-team.png)
 - **URL de la versión publicada en Microsoft Stream:** [Reproducir Video About-the-Team en Microsoft Stream (UPC)](https://upcedupe-my.sharepoint.com/:v:/g/personal/u202310680_upc_edu_pe/IQCP8EhHLPb9Qbal8UtbjIvNAQT-i5APXUAffQR1ziEjhm4)
 - **Duración Total del Video:** 6:15 min
-- 
 ---
 
 # Bibliografía
