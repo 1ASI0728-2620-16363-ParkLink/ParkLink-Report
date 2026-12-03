@@ -122,6 +122,7 @@ Adicionalmente, el equipo mantiene el seguimiento de competencias complementaria
 - [Capítulo IV: Strategic-Level Software Design](#capítulo-iv-strategic-level-software-design)
     - [4.1. Strategic-Level Attribute-Driven Design](#41-strategic-level-attribute-driven-design)
         - [4.1.1. Design Purpose](#411-design-purpose)
+            - [4.1.1.1. Papel de las Tecnologías Emergentes y Propuesta Futura de Automatización con n8n](#4111-papel-de-las-tecnologías-emergentes-y-propuesta-futura-de-automatización-con-n8n)
         - [4.1.2. Attribute-Driven Design Inputs](#412-attribute-driven-design-inputs)
             - [4.1.2.1. Primary Functionality](#4121-primary-functionality)
             - [4.1.2.2. Quality Attribute Scenarios](#4122-quality-attribute-scenarios)
@@ -1672,6 +1673,12 @@ El propósito del diseño es construir una plataforma que pueda buscar, publicar
 - El equipo de soporte necesita reconstruir operaciones críticas y resolver incidentes sin acceder directamente a datos de otros servicios.
 
 **Necesidades del negocio.** ParkLink debe aumentar la oferta disponible, convertir búsquedas en reservas, proteger la confianza mediante cobros y reservas idempotentes, incorporar nuevos canales sin duplicar reglas y escalar cada capacidad de forma independiente.
+
+#### 4.1.1.1. Papel de las Tecnologías Emergentes y Propuesta Futura de Automatización con n8n
+
+En su solución actual desplegada, el proyecto **ParkLink** integra tecnologías emergentes basadas en **inteligencia artificial generativa** (mediante **NVIDIA NIM — Nemotron** y el harness propio del agente conversacional **LINK**) y **computación geoespacial orientada a eventos** (**PostGIS** junto con **RabbitMQ**) para optimizar la búsqueda, reserva y operación de espacios de estacionamiento urbano. La indexación espacial en PostGIS y la mensajería asíncrona en RabbitMQ permiten proyectar la oferta cercana y actualizar los estados de disponibilidad en tiempo real, mientras los servicios de dominio preservan el control transaccional que impide dobles reservas. Por su parte, la inteligencia artificial en LINK interpreta solicitudes en lenguaje natural (destino, ventana horaria y presupuesto), valida estrictamente la intención estructurada mediante esquemas determinísticos y construye propuestas cotizadas que exigen confirmación explícita de un solo uso por parte del usuario antes de ejecutar cualquier comando. La incorporación de IA se justifica porque, frente a un flujo tradicional basado únicamente en filtros manuales y navegación multipantalla, reduce la carga cognitiva y el tiempo de búsqueda del conductor en desplazamiento sin comprometer la seguridad financiera ni la consistencia del inventario, manteniendo una degradación controlada hacia la interfaz visual si el proveedor externo no responde.
+
+De manera complementaria, y planteado estrictamente como una **propuesta de evolución futura**, se proyecta integrar **n8n** para coordinar y automatizar los flujos de trabajo operativos externos posteriores a la transacción. Bajo este diseño propuesto, **n8n** recibiría eventos de dominio o *webhooks* emitidos por la plataforma (como reservas confirmadas, proximidad de vencimiento del turno o fallos reiterados de pago), evaluaría reglas horarias y operativas, enviaría recordatorios proactivos multicanal (correo electrónico o WhatsApp) al conductor para prevenir sobreestadías o facilitar la extensión oportuna del servicio, consolidaría reportes periódicos de liquidación para los propietarios y escalaría incidencias automáticamente al canal de soporte registrando la acción para auditoría. Esta propuesta se justifica arquitectónicamente porque desacopla la orquestación de integraciones externas y reglas operativas cambiantes respecto de los microservicios transaccionales del núcleo, evitando redesplegar el backend ante ajustes en canales de comunicación o flujos administrativos. **Para el presente trabajo, el uso de n8n se considera únicamente como una propuesta de mejora futura para el proyecto, por lo que no ha sido implementado ni forma parte de la solución actual desplegada.**
 
 ### 4.1.2. Attribute-Driven Design Inputs
 
