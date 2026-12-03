@@ -209,4 +209,55 @@ workspace "ParkLink Microservices Architecture" "Modelo C4 del incremento TF1 de
             autolayout tb
         }
     }
+
+    styles {
+        element "Person" {
+            shape Person
+            background #08427b
+            color #ffffff
+            fontSize 24
+        }
+        element "Software System" {
+            background #1168bd
+            color #ffffff
+            fontSize 24
+        }
+        element "Container" {
+            background #438dd5
+            color #ffffff
+            fontSize 24
+        }
+        element "Component" {
+            background #85bbf0
+            color #000000
+            fontSize 22
+        }
+        element "Database" {
+            shape Cylinder
+            background #1168bd
+            color #ffffff
+            fontSize 22
+        }
+        element "Queue" {
+            shape Pipe
+            background #1168bd
+            color #ffffff
+            fontSize 22
+        }
+        element "DeploymentNode" {
+            background #f5f5f5
+            color #000000
+            fontSize 22
+        }
+        element "InfrastructureNode" {
+            background #f5f5f5
+            color #000000
+            fontSize 22
+        }
+        relationship "Relationship" {
+            color #000000
+            fontSize 20
+            routing Orthogonal
+        }
+    }
 }
